@@ -9,7 +9,7 @@ import numpy as np
 
 # Import from figaroh utils
 from figaroh.utils.error_handling import (
-    FigarohExampleError,
+    FigarohError,
     RobotInitializationError,
     ConfigurationError,
     DataProcessingError,
@@ -31,12 +31,12 @@ class TestCustomExceptions:
 
     def test_exception_inheritance(self):
         """Test that custom exceptions inherit properly."""
-        assert issubclass(RobotInitializationError, FigarohExampleError)
-        assert issubclass(ConfigurationError, FigarohExampleError)
-        assert issubclass(DataProcessingError, FigarohExampleError)
-        assert issubclass(CalibrationError, FigarohExampleError)
-        assert issubclass(IdentificationError, FigarohExampleError)
-        assert issubclass(ValidationError, FigarohExampleError)
+        assert issubclass(RobotInitializationError, FigarohError)
+        assert issubclass(ConfigurationError, FigarohError)
+        assert issubclass(DataProcessingError, FigarohError)
+        assert issubclass(CalibrationError, FigarohError)
+        assert issubclass(IdentificationError, FigarohError)
+        assert issubclass(ValidationError, FigarohError)
 
     def test_exception_messages(self):
         """Test exception message handling."""
