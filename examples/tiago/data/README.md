@@ -4,7 +4,8 @@
 
 From the repository root, point the verifier at the Git-tracked manifest in
 [robot-calibration-identification-dataset](https://github.com/thanhndv212/robot-calibration-identification-dataset).
-This optional check needs only the manifest from that repository.
+Use dataset commit `6e0b6a67fffc6780c9df824273a91ba52c08d1d7` to reproduce
+this check. Only the manifest is needed from that checkout.
 
 ```bash
 python examples/tiago/utils/verify_archive.py /path/to/robot-calibration-identification-dataset/tiago/MANIFEST.csv
