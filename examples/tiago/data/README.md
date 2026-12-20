@@ -1,5 +1,26 @@
 # TIAGo Experimental Data
 
+## Check recording provenance
+
+The original recordings are not distributed. Whoever holds the TIAGo recording
+archive can check that it matches these processed inputs. From the repository
+root, point the verifier at the archive's `MANIFEST.csv`. The manifest needs
+`status` and `sha256` columns.
+
+```bash
+python examples/tiago/utils/verify_archive.py /path/to/tiago/MANIFEST.csv
+```
+
+Core's `Protocol.verify()` checks each processed input against its local
+`protocol.yaml`. The verifier also matches every declared session source SHA-256
+against canonical manifest rows. It reports sessions without source hashes
+separately. The current ten protocols reference 94 distinct source hashes.
+Four Qualisys sessions and one backlash session lack a declared source hash.
+Their processed files are still checked. Verifying raw bytes or reproducing
+the extraction requires the recordings themselves.
+
+## Historical recordings
+
 The `suspension/` and `backlash/` directories contain historical offline logs
 copied verbatim from the reachable `figaroh-plus` Git ref at commit
 `2218d77638e0148afd3b358fa51702f8b82f4100`.
