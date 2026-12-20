@@ -3,14 +3,9 @@
 Fits the reference (``joint_offset``) and ``full_params`` on the training
 session, as the held-out protocol does (#27), then:
 
-- writes the URDF (``export_urdf`` with ``joint_corrections()``) and the PAL
-  ``geometric_calibration`` (``build_geometric_calibration`` against the
-  nominal URDF, figaroh-plus#123);
-- reloads the URDF, and the nominal URDF with the PAL keys added to its
-  origins (applied here, independently of the exporter), and with the
-  metrology frames (``metrology_frames()``) applied outside them predicts
-  the marker on every session's postures; the calibrated model must
-  predict the same;
+- writes the URDF (``export_urdf`` with ``joint_corrections()``) and the
+  full, unfiltered PAL YAML against the nominal URDF;
+- verifies saved files against calibrated FK on all four sessions;
 - checks that the exported URDF differs from the nominal one only in the
   corrected joints' ``<origin>``, so links, inertias, sensors and the
   nominal file are kept;
@@ -32,18 +27,24 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import yaml
 import pinocchio as pin
 
 project_root = Path(__file__).parents[2]
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from figaroh.calibration.calibration_tools import calc_updated_fkm  # noqa: E402
+from figaroh.tools.stages import record_stage  # noqa: E402
 from figaroh.tools.geometric_calibration_export import (  # noqa: E402
-    build_geometric_calibration,
+    export_geometric_calibration_yaml,
 )
 from figaroh.tools.urdf_exporter import export_urdf  # noqa: E402
 
+from examples.tiago.export_fidelity import (  # noqa: E402
+    TOLERANCE_M,
+    TOLERANCE_RAD,
+    verify_files,
+)
 from examples.tiago.heldout_protocol import (  # noqa: E402
     JOINTS,
     MOCAP,
@@ -53,34 +54,6 @@ from examples.tiago.heldout_protocol import (  # noqa: E402
 )
 
 LEVELS = ["joint_offset", "full_params"]
-PAL_AXES = ["dx", "dy", "dz", "droll", "dpitch", "dyaw"]
-
-
-def apply_pal(nominal: Path, geometric_calibration: dict, output: Path) -> Path:
-    """Add PAL ``<joint>_<axis>`` deltas to the URDF origins' xyz/rpy.
-
-    What PAL's robot_state_publisher is taken to do with
-    ``master_calibration.yaml``; written here, not taken from the exporter.
-    """
-    tree = ET.parse(str(nominal))
-    joints = {j.get("name"): j for j in tree.getroot().findall("joint")}
-    for key, value in geometric_calibration.items():
-        joint, axis = key.rsplit("_", 1)
-        elem = joints[f"{joint}_joint"] if f"{joint}_joint" in joints else joints[joint]
-        origin = elem.find("origin")
-        if origin is None:
-            origin = ET.SubElement(elem, "origin")
-        xyz = [float(v) for v in origin.get("xyz", "0 0 0").split()]
-        rpy = [float(v) for v in origin.get("rpy", "0 0 0").split()]
-        i = PAL_AXES.index(axis)
-        if i < 3:
-            xyz[i] += value
-        else:
-            rpy[i - 3] += value
-        origin.set("xyz", " ".join(repr(v) for v in xyz))
-        origin.set("rpy", " ".join(repr(v) for v in rpy))
-    tree.write(str(output))
-    return output
 
 
 def session_postures(model, path: Path) -> np.ndarray:
@@ -135,41 +108,104 @@ def changed_elements(nominal: Path, exported: Path) -> dict:
     return {"joints": joints, "other": other}
 
 
+def verify_sessions(calib, urdf_out, pal_out):
+    """Check all postures once so the core records a single export verdict."""
+    sessions = {name: session_postures(calib.model, MOCAP / name) for _, name in SETS}
+    result = verify_files(
+        calib,
+        URDF,
+        urdf_out,
+        pal_out,
+        configurations=np.concatenate(list(sessions.values())),
+    )
+    changed = changed_elements(URDF, urdf_out)
+    if result is None:
+        from examples.tiago._legacy_export import measured_components
+
+        print(
+            "Full pose verification NOT_EVALUATED (requires core #287). "
+            "Checking measured marker components only."
+        )
+        report = measured_components(
+            calib, URDF, urdf_out, pal_corrections(pal_out), sessions, TOLERANCE_M
+        )
+    else:
+        report = {
+            "full_pose_status": "pass" if result.passed else "fail",
+            "passed": result.passed,
+            "n_samples": result.n_samples,
+            "tolerance_rad": TOLERANCE_RAD,
+            "sessions": {},
+        }
+        # The core returns one delta per marker in posture-major order.
+        start = 0
+        for name, q in sessions.items():
+            stop = start + len(q) * calib.calib_config["NbMarkers"]
+            row = {"n_samples": len(q)}
+            for key, artifact in (("urdf", result.urdf), ("pal", result.pal)):
+                deltas = artifact.per_sample[start:stop]
+                row[key + "_max_position"] = max(d.position_error() for d in deltas)
+                row[key + "_max_orientation"] = max(
+                    d.orientation_error() for d in deltas
+                )
+            report["sessions"][name] = row
+            start = stop
+        for key, artifact in (("urdf", result.urdf), ("pal", result.pal)):
+            report[key + "_max_position"] = artifact.max_position
+            report[key + "_max_orientation"] = artifact.max_orientation
+    report.update(
+        tolerance_m=TOLERANCE_M,
+        changed_joints=changed["joints"],
+        other_changes=changed["other"],
+    )
+    if changed["other"]:
+        report["passed"] = False
+        record_stage(
+            calib,
+            "export",
+            "failed",
+            "Unexpected URDF changes",
+            artifacts=[str(urdf_out), str(pal_out)],
+        )
+    return report
+
+
+def pal_corrections(path):
+    return yaml.safe_load(path.read_text())["robot_state_publisher"][
+        "geometric_calibration"
+    ]
+
+
+def print_export(report):
+    if "sessions" in report:
+        print(
+            f"Export verification against calibrated FK across {report['n_samples']} "
+            f"postures in {len(report['sessions'])} sessions"
+        )
+        for key in ("urdf", "pal"):
+            print(
+                f"  {key.upper()} max position {report[key + '_max_position']:.3e} m, "
+                f"max orientation {report[key + '_max_orientation']:.3e} rad"
+            )
+    else:
+        print(f"Legacy maximum component difference {report['worst_m']:.3e} m")
+    print("Export check", "PASS" if report["passed"] else "FAIL")
+
+
 def check(level: str) -> dict:
     calib = fit(level)
     cfg = calib.calib_config
     corrections = calib.joint_corrections()
     frames = calib.metrology_frames()
-    gc = build_geometric_calibration(calib, nominal_urdf=str(URDF))[
-        "robot_state_publisher"
-    ]["geometric_calibration"]
     digest = hashlib.sha256(URDF.read_bytes()).hexdigest()
     with tempfile.TemporaryDirectory() as tmp:
         urdf_out = Path(tmp) / "exported.urdf"
         export_urdf(str(URDF), corrections, output_path=str(urdf_out))
-        pal_out = apply_pal(URDF, gc, Path(tmp) / "pal.urdf")
-        models = {
-            "urdf": pin.buildModelFromUrdf(str(urdf_out)),
-            "pal": pin.buildModelFromUrdf(str(pal_out)),
-        }
-        changed = changed_elements(URDF, urdf_out)
-    parity = {}
-    for _, f in SETS:
-        q = session_postures(calib.model, MOCAP / f)
-        c = dict(cfg, NbSample=len(q))
-        calibrated = calc_updated_fkm(
-            calib.model, calib.model.createData(), calib.LM_result.x, q, c
-        )
-        fc = dict(c, param_name=list(frames))
-        fv = np.array(list(frames.values()))
-        parity[f] = {
-            k: float(
-                np.abs(
-                    calc_updated_fkm(m, m.createData(), fv, q, fc) - calibrated
-                ).max()
-            )
-            for k, m in models.items()
-        }
+        pal_out = Path(tmp) / "master_calibration.yaml"
+        export_geometric_calibration_yaml(calib, str(pal_out), nominal_urdf=str(URDF))
+        report = verify_sessions(calib, urdf_out, pal_out)
+        gc = pal_corrections(pal_out)
+        changed = {"joints": report["changed_joints"], "other": report["other_changes"]}
     fitted = {
         n: (float(v), float(s))
         for n, v, s in zip(cfg["param_name"], calib.LM_result.x, calib.std_dev)
@@ -182,17 +218,14 @@ def check(level: str) -> dict:
         "corrections": corrections,
         "frames": frames,
         "pal": gc,
-        "parity": parity,
+        "verification": report,
         "changed": changed,
         "nominal_unchanged": hashlib.sha256(URDF.read_bytes()).hexdigest() == digest,
     }
 
 
-def _short(name: str) -> str:
-    return name.removeprefix("qualisys_").removesuffix("_static_postures.csv")
-
-
-def main() -> None:
+def main() -> int:
+    passed = True
     for level in LEVELS:
         r = check(level)
         print(f"\n== {level}")
@@ -208,14 +241,13 @@ def main() -> None:
         print("metrology frames (not in the URDF):")
         for n, v in r["frames"].items():
             print(f"  {n:12s} {v:9.5f}")
-        for f, p in r["parity"].items():
-            print(
-                f"  parity {_short(f):15s} URDF {p['urdf']:.1e} m  PAL {p['pal']:.1e} m"
-            )
+        print_export(r["verification"])
+        passed &= r["verification"]["passed"] and r["nominal_unchanged"]
         print(f"URDF changes: origins of {r['changed']['joints']}")
         print(f"  other differences: {r['changed']['other'] or 'none'}")
         print(f"  nominal URDF unchanged: {r['nominal_unchanged']}")
+    return int(not passed)
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

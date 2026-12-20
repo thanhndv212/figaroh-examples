@@ -245,6 +245,22 @@ class TalosTableContactCalibration(BaseCalibration):
     #: for the test that compares them).
     _fd_jacobian = False
 
+    def export_contact_yaml(self, path, *, header_comment):
+        """Write robot corrections and distinguish them from contact-gap parity."""
+        from figaroh.tools.geometric_calibration_export import (
+            export_geometric_calibration_yaml,
+        )
+        from figaroh.tools.stages import record_stage
+
+        export_geometric_calibration_yaml(
+            self, str(path), header_comment=header_comment
+        )
+        reason = (
+            "Marker FK cannot verify fitted plane and contact terms (figaroh-plus#292)"
+        )
+        record_stage(self, "export", "not_run", reason, artifacts=[str(path)])
+        print(f"Export fidelity: NOT_EVALUATED ({reason})")
+
     def __init__(self, robot, config_file: str, del_list: Optional[list] = None):
         super().__init__(robot, config_file, del_list or [])
         # No externally-known base/tip frame in this method: the plane

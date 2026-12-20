@@ -54,6 +54,8 @@ project_root = Path(__file__).parents[2]
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
+from examples.tiago.export_fidelity import verify_files  # noqa: E402
+from figaroh.tools.stages import record_stage  # noqa: E402
 from examples.tiago.utils.tiago_tools import TiagoCalibration  # noqa: E402
 from figaroh.tools.robot import load_robot  # noqa: E402
 from figaroh.tools.run_archive import archive_run, compute_run_dir  # noqa: E402
@@ -66,7 +68,6 @@ from figaroh.tools.geometric_calibration_export import (  # noqa: E402
     export_geometric_calibration_yaml,
 )
 from examples.run_record import (  # noqa: E402
-    add_artifacts,
     describe_file,
     write_reproduction_record,
 )
@@ -423,6 +424,8 @@ def _run_calibration(
     verbose: bool = False,
     validation_data: str | None = None,
     html_report: bool = False,
+    export: bool = False,
+    output_path: str | None = None,
     geometric_calibration_yaml: bool = True,
     asset_id: str | None = None,
     operator: str | None = None,
@@ -430,13 +433,8 @@ def _run_calibration(
     verify: bool = False,
     verification_scope: str = "execution",
     acceptance_profile=None,
-) -> tuple[np.ndarray, list[str], str, Path | None]:
-    """Run TIAGo calibration.
-
-    Returns (result_vector, param_names, saved_path, run_dir) where
-    *saved_path* is the timestamped .npz path and *run_dir* the run
-    directory (None when nothing was written there).
-    """
+) -> tuple[str | None, URDFComparison | None]:
+    """Solve, optionally export, then finalize reports with the export stage."""
     tiago = load_robot(urdf_path, load_by_urdf=True, robot_pkg="tiago_description")
     tiago_calib = TiagoCalibration(tiago, config_path, del_list=[])
     tiago_calib.calib_config["known_baseframe"] = False
@@ -455,43 +453,6 @@ def _run_calibration(
     tiago_calib.initialize()
     result = tiago_calib.solve(plotting=plot, enable_logging=verbose, html_report=False)
     param_names = tiago_calib.calib_config["param_name"]
-
-    # V&V report suite: compute path once, write directly
-    run_dir = None
-    if html_report or geometric_calibration_yaml or archive or verify:
-        run_dir = compute_run_dir(tiago_calib)
-
-    if html_report:
-        tiago_calib.export_html_report(output_path=str(run_dir / "report.html"))
-
-    if geometric_calibration_yaml:
-        try:
-            # deltas on the nominal URDF's origins as written (figaroh-plus#123)
-            export_geometric_calibration_yaml(
-                tiago_calib,
-                str(run_dir / "master_calibration.yaml"),
-                header_comment="TIAGo calibration -- full",
-                nominal_urdf=urdf_path,
-            )
-            export_geometric_calibration_yaml(
-                tiago_calib,
-                str(run_dir / "master_calibration_conservative.yaml"),
-                min_sigma=2.0,
-                header_comment="TIAGo calibration -- conservative (>=2sigma)",
-                nominal_urdf=urdf_path,
-            )
-            print(f"Geometric calibration YAML written to {run_dir}")
-        except Exception as e:
-            logger.warning("Skipping geometric_calibration_yaml export: %s", e)
-
-    verdict = None
-    if verify:
-        print("\n" + "=" * 60)
-        print("VERIFICATION")
-        print("=" * 60)
-        verdict = run_verification(
-            tiago_calib, run_dir, verification_scope, acceptance_profile
-        )
 
     # Save with timestamp
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -513,6 +474,79 @@ def _run_calibration(
     )
     print(f"Calibration results saved to {saved_path}")
 
+    write_pal = export and geometric_calibration_yaml
+    run_dir = None
+    if html_report or write_pal or archive or verify:
+        run_dir = compute_run_dir(tiago_calib)
+
+    artifacts = {"results": describe_file(saved_path)} if archive else {}
+    modified_urdf = comp = None
+    export_failed = False
+    if export:
+        try:
+            pal = None
+            if write_pal:
+                pal = run_dir / "master_calibration.yaml"
+                export_geometric_calibration_yaml(
+                    tiago_calib,
+                    str(pal),
+                    header_comment="TIAGo calibration -- full",
+                    nominal_urdf=urdf_path,
+                )
+                export_geometric_calibration_yaml(
+                    tiago_calib,
+                    str(run_dir / "master_calibration_conservative.yaml"),
+                    min_sigma=2.0,
+                    header_comment="TIAGo calibration -- conservative (>=2sigma)",
+                    nominal_urdf=urdf_path,
+                )
+                print(f"Geometric calibration YAML written to {run_dir}")
+                if archive:
+                    artifacts["pal"] = describe_file(pal)
+
+            modified_urdf, comp, _ = export_with_verification(
+                _export_params(saved_path),
+                urdf_path,
+                output_path=output_path,
+                verbose=verbose,
+            )
+            if archive:
+                artifacts["urdf"] = describe_file(modified_urdf)
+
+            fidelity = verify_files(
+                tiago_calib,
+                nominal_urdf=urdf_path,
+                exported_urdf=modified_urdf,
+                pal_yaml=pal,
+                configurations=tiago_calib.q_measured,
+            )
+            if fidelity is None:
+                print("Export fidelity: NOT_EVALUATED (core verifier unavailable)")
+            else:
+                _print_fidelity(fidelity)
+                export_failed = not fidelity.passed
+        except Exception as exc:
+            # Core records verification errors. Serialization can fail earlier.
+            if not any(
+                stage.stage == "export" and stage.status == "failed"
+                for stage in tiago_calib.stages
+            ):
+                record_stage(tiago_calib, "export", "failed", str(exc))
+            logger.exception("Calibration export failed")
+            export_failed = True
+
+    if html_report:
+        tiago_calib.export_html_report(output_path=str(run_dir / "report.html"))
+
+    verdict = None
+    if verify:
+        print("\n" + "=" * 60)
+        print("VERIFICATION")
+        print("=" * 60)
+        verdict = run_verification(
+            tiago_calib, run_dir, verification_scope, acceptance_profile
+        )
+
     if archive:
         archive_run(tiago_calib, run_dir)
         inputs, data_roles = _mocap_inputs(tiago_calib.calib_config)
@@ -526,7 +560,7 @@ def _run_calibration(
                 "data_roles": data_roles,
             },
             inputs=inputs,
-            artifacts={"results": describe_file(saved_path)},
+            artifacts=artifacts,
         )
 
     if run_dir:
@@ -547,7 +581,21 @@ def _run_calibration(
         print(f"\nVerification {verdict.status.upper()} ({verdict.scope}).")
         sys.exit(1)
 
-    return result.x, param_names, saved_path, run_dir if archive else None
+    if export_failed:
+        sys.exit(1)
+    return modified_urdf, comp
+
+
+def _print_fidelity(result):
+    """Report calibrated-to-exported pose errors separately from correction size."""
+    print(f"Export fidelity against calibrated FK ({result.n_samples} postures)")
+    for name, errors in (("URDF", result.urdf), ("PAL YAML", result.pal)):
+        if errors is not None:
+            print(
+                f"  {name} max position {errors.max_position:.3e} m, "
+                f"max orientation {errors.max_orientation:.3e} rad"
+            )
+    print("Export fidelity:", "PASS" if result.passed else "FAIL")
 
 
 # ── Export + verify ─────────────────────────────────────────────────
@@ -605,6 +653,11 @@ def export_with_verification(
         ts = _timestamp_str()
         output_path = str(nominal_path.parent / f"{stem}_modified_{ts}.urdf")
 
+    if Path(output_path).resolve() == nominal_path.resolve() or (
+        Path(output_path).exists() and Path(output_path).samefile(nominal_path)
+    ):
+        raise ValueError(f"Refusing to overwrite nominal URDF: {nominal_path}")
+
     # Export URDF — export_urdf() auto-splits joint vs frame params
     modified_path = export_urdf(
         str(nominal_path),
@@ -632,8 +685,7 @@ def export_with_verification(
     else:
         print("\nNo metrology frame parameters in calibration result.")
 
-    # Not a parity check: how far the corrections move the tool from the
-    # nominal model. Calibrated-vs-exported parity: export_check.py (#28).
+    # Correction magnitude is independent of fidelity against the solved fit.
     print("Exported URDF vs nominal (size of the corrections)")
     print("=" * 60)
     comp = URDFComparison(str(nominal_path), modified_path)
@@ -700,6 +752,7 @@ def _run_update_model(args: argparse.Namespace) -> None:
         verbose=args.verbose,
     )
 
+    print("Export fidelity: NOT_EVALUATED (saved NPZ lacks the solved model)")
     print("\n" + "=" * 60)
     print("Update complete.")
     print(f"  Source results: {npz_path}")
@@ -780,19 +833,17 @@ def main() -> None:
             print(f"Error: Config not found: {config_path}", file=sys.stderr)
             sys.exit(1)
 
-        # ── Phase 1: Calibration ──
-        result_x = None
-        param_names = None
-        npz_path = None
-        run_dir = None
+        modified_urdf = comp = None
         if "calibrate" in steps:
-            result_x, param_names, npz_path, run_dir = _run_calibration(
+            modified_urdf, comp = _run_calibration(
                 str(urdf_path),
                 str(config_path),
                 plot=not args.no_plot,
                 verbose=args.verbose,
                 validation_data=args.validation_data,
                 html_report=args.html_report,
+                export="export" in steps,
+                output_path=args.output,
                 geometric_calibration_yaml=args.geometric_calibration_yaml,
                 asset_id=args.asset_id,
                 operator=args.operator,
@@ -807,42 +858,26 @@ def main() -> None:
                     "to export URDF and verify FK."
                 )
                 return
-        else:
-            # Load latest saved results if needed for export
-            if "export" in steps or "verify" in steps or "viz" in steps:
-                npz_path = _select_npz()
-                print(f"Loading calibration results from: {npz_path}")
-                result_x = np.load(npz_path)["result"]
-
-        params = _export_params(npz_path) if npz_path else None
-        if params is not None:
-            print(f"\nLoaded {len(params)} calibration parameters.")
-
-        # ── Phase 2: Export + verify ──
-        comp = None
-        modified_urdf = None
-        if "export" in steps and params is not None:
-            modified_urdf, comp, errors = export_with_verification(
-                params,
+        elif "export" in steps:
+            npz_path = _select_npz()
+            print(f"Loading calibration results from: {npz_path}")
+            modified_urdf, comp, _ = export_with_verification(
+                _export_params(npz_path),
                 str(urdf_path),
                 output_path=args.output,
                 verbose=args.verbose,
             )
-            if run_dir and modified_urdf:
-                add_artifacts(run_dir, {"urdf": describe_file(modified_urdf)})
+            print("Export fidelity: NOT_EVALUATED (saved NPZ lacks the solved model)")
 
         # ── Phase 3: Visual validation ──
         if "viz" in steps and comp is not None:
             show_validation(comp)
 
         print("\n" + "=" * 60)
-        if result_x is not None:
-            if modified_urdf:
-                print("Calibration + export complete.")
-                print(f"  Nominal URDF:  {urdf_path}")
-                print(f"  Modified URDF: {modified_urdf}")
-            elif args.calibrate_only:
-                print("Calibration results saved.")
+        if modified_urdf:
+            print("Export complete.")
+            print(f"  Nominal URDF:  {urdf_path}")
+            print(f"  Modified URDF: {modified_urdf}")
         print("=" * 60)
 
     except Exception as e:

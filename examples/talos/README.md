@@ -163,3 +163,23 @@ estimates of any TALOS: design, results and limits in
   If you change the dataset, update the YAML paths/fields accordingly.
 - The old workflow (`calibration_upperbody.py` → `update_model.py` with
   `offset.xacro`/`offset.yaml`) has been replaced by the combined pipeline.
+
+### Upper-body export verification
+
+Run `python calibration_upperbody.py --no-plot` from this directory. With
+FIGAROH 1.3.1 the CLI reloads the URDF and full PAL YAML and compares marker
+poses against the solved fit at 61 retained configurations. The shipped
+model uses 32 configuration coordinates and no added free flyer. Core checks
+joint order and dimensions and reapplies the fitted metrology frames.
+The maximum errors for each file must stay within 1e-9 m and 1e-9 rad.
+Failures return a nonzero exit code. The run archive records the export
+stage in `stages.json`.
+
+The nominal comparison measures the size of the corrections. The measured
+marker residuals assess calibration accuracy. Neither establishes export
+fidelity. The filtered YAML is excluded. Use `--no-geometric-calibration-yaml`
+for URDF-only checks and `--calibrate-only` to skip both exports. Saved NPZ
+updates and core 1.3.0 report `NOT_EVALUATED` for full-pose verification.
+
+See [table contact](../talos_table_contact/README.md) for the separate
+contact-gap workflow.

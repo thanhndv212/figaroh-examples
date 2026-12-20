@@ -31,6 +31,7 @@ robots:
       - examples/ur10/**
       - tests/golden/ur10_hand_eye.json
     tests:
+      - tests/test_ur10_calibration_export.py
       - tests/test_ur10_hand_eye_heldout.py
       - tests/test_ur10_hand_eye_protocol.py
       - tests/test_ur10_hand_eye_reference_run.py
@@ -116,6 +117,7 @@ robots:
       - examples/talos_table_contact/heldout_protocol.py
       - examples/talos_table_contact/run_calibration_real_data.py
     tests:
+      - tests/test_talos_calibration_export.py
       - tests/test_talos_identification_truth.py
       - tests/test_talos_mocap_2022_03_15.py
       - tests/test_talos_mocap_extraction.py
@@ -168,6 +170,10 @@ robots:
 # listed robot plus the entry's own `tests`; a change to one of its `tests`
 # reruns that file only. Users were found by grepping the imports.
 shared:
+  calibration_export:
+    paths: [examples/calibration_export.py]
+    robots: [ur10, talos]
+    tests: []
   calibration_harness:
     paths:
       - examples/calibration_harness/**
