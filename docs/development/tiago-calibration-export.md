@@ -87,21 +87,35 @@ the fit, but they disagreed joint by joint.
 
 ## 3. Parity
 
-The test sets are the four protocol sessions: training (37 postures),
-validation (62) and two confirmation sessions (63, 59). On each, the test
-compares the marker position predicted by the calibrated model with that
-predicted by:
-- the reloaded URDF, with the frames applied;
-- the nominal URDF plus the PAL deltas (applied by `export_check.py`, not
-  by the exporter), with the frames applied.
+The training, validation and two confirmation sessions contain 37, 62, 63
+and 59 postures. With [core #287](https://github.com/thanhndv212/figaroh-plus/pull/287)
+the verifier reloads the URDF and independently applies the saved full PAL
+YAML to the original XML. It reapplies fitted metrology frames to each model.
+All 221 postures enter one call, so each session contributes to the same
+export verdict. A filtered PAL file can omit fitted corrections and is excluded.
 
-| Level | URDF, max over all postures | PAL, max over all postures |
-|---|---|---|
-| `joint_offset` | 2.3e-12 m | 8.4e-15 m |
-| `full_params` | 5.6e-12 m | 3.1e-15 m |
+Maximum marker pose errors against the fit on macOS with core `2062952`
 
-The test requires 1e-9 m. The URDF is limited by the 12 significant digits
-the exporter writes; the PAL check adds unrounded deltas.
+| Level | URDF position (m) | URDF angle (rad) | PAL position (m) | PAL angle (rad) |
+|---|---:|---:|---:|---:|
+| `joint_offset` | 2.098e-12 | 9.209e-12 | 8.829e-15 | 1.267e-14 |
+| `full_params` | 5.428e-12 | 1.238e-11 | 1.925e-15 | 9.930e-15 |
+
+Both files must stay within 1e-9 m and 1e-9 rad. These measure serialization
+fidelity at sampled postures. The held-out marker residuals measure prediction
+against observations. The nominal comparison measures correction magnitude.
+
+The reference archive's `export_check.json` contains `full_pose_status`,
+`n_samples`, `urdf_max_position`, `urdf_max_orientation`, `pal_max_position`
+and `pal_max_orientation`. The same maxima appear by filename in `sessions`.
+Position is Euclidean distance in metres and orientation is rotation angle
+in radians. Check `passed` for the overall verdict including URDF structure.
+
+With core 1.3.0 the standalone and reference checks retain the measured
+component regression. In that case `full_pose_status` is `not_evaluated`,
+and `max_abs_difference_m` and `worst_m` describe the old component metric.
+Readers of older archives without `full_pose_status` should also use the
+component fields. They cannot establish angular fidelity.
 
 Two defects, found and fixed in core while doing this:
 - **Empty PAL file (figaroh-plus#123).** At `joint_offset` it was

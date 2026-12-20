@@ -74,6 +74,17 @@ TIAGo evidence for the choice:
 on all four sessions. It also explains which corrections are identified and
 which are redistributed.
 
+With [core #287](https://github.com/thanhndv212/figaroh-plus/pull/287),
+`calibration.py` compares the saved URDF and full PAL YAML with the solved
+marker poses on the training postures before writing the verdict and archive.
+The console separately reports measured residuals and the size of the
+corrections relative to the nominal URDF. A failed export check exits 1.
+Use `--no-geometric-calibration-yaml` for URDF-only verification.
+`--calibrate-only` skips both exports. A later `--update-model` can compare
+against nominal FK but reports export fidelity as `NOT_EVALUATED` because
+the saved NPZ lacks the solved model. Core 1.3.0 also reports full-pose
+verification as unavailable.
+
 **Head camera instead of mocap** ([#101](https://github.com/thanhndv212/figaroh-examples/issues/101)).
 `head_camera_study.py` fits the arm joint offsets from the head camera's
 chessboard poses and compares them with the motion capture on the same
