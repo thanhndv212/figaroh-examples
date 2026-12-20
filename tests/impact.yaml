@@ -116,6 +116,7 @@ robots:
       - examples/talos_table_contact/heldout_protocol.py
       - examples/talos_table_contact/run_calibration_real_data.py
     tests:
+      - tests/test_talos_calibration_export.py
       - tests/test_talos_identification_truth.py
       - tests/test_talos_mocap_2022_03_15.py
       - tests/test_talos_mocap_extraction.py
@@ -170,7 +171,7 @@ robots:
 shared:
   calibration_export:
     paths: [examples/calibration_export.py]
-    robots: [ur10]
+    robots: [ur10, talos]
     tests: []
   calibration_harness:
     paths:

@@ -49,7 +49,6 @@ from generate_synthetic_data import (
 from utils.talos_table_tools import TalosTableContactCalibration
 
 from figaroh.calibration.calibration_tools import cartesian_to_SE3
-from figaroh.tools.geometric_calibration_export import export_geometric_calibration_yaml
 from figaroh.tools.run_archive import archive_run, compute_run_dir
 from figaroh.utils.error_handling import CalibrationError
 
@@ -223,15 +222,14 @@ def main():
         run_dir = compute_run_dir(calib, root=str(Path(results_root) / "runs"))
         html_path = str(run_dir / "synthetic_calibration_report.html")
         yaml_path = str(run_dir / "synthetic_master_calibration.yaml")
-        calib.export_html_report(output_path=html_path)
         try:
-            export_geometric_calibration_yaml(
-                calib,
+            calib.export_contact_yaml(
                 yaml_path,
                 header_comment="TALOS table-contact calibration (synthetic)",
             )
         except CalibrationError as exc:  # a failed fit is not exported (#182)
             print(f"\nNo PAL export: {exc}")
+        calib.export_html_report(output_path=html_path)
         if archive:
             archive_run(calib, run_dir)
         print(f"\nRun archived to:\n  {run_dir}")

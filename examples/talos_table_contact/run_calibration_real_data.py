@@ -65,7 +65,6 @@ from figaroh.calibration.calibration_tools import cartesian_to_SE3
 from utils.talos_table_tools import MultiChainCalibration, TalosTableContactCalibration
 from export_report import build_two_chain_report, write_html_report, write_yaml_report
 
-from figaroh.tools.geometric_calibration_export import export_geometric_calibration_yaml
 from figaroh.tools.run_archive import archive_run, compute_run_dir
 
 HERE = Path(__file__).parent
@@ -312,12 +311,11 @@ def _run_single_chain(
         run_dir = compute_run_dir(calib, root=str(Path(results_root) / "runs"))
         html_path = str(run_dir / f"{side}_calibration_report.html")
         yaml_path = str(run_dir / f"{side}_master_calibration.yaml")
-        calib.export_html_report(output_path=html_path)
-        export_geometric_calibration_yaml(
-            calib,
+        calib.export_contact_yaml(
             yaml_path,
             header_comment=f"TALOS table-contact calibration -- {side} chain (real data)",
         )
+        calib.export_html_report(output_path=html_path)
         if archive:
             archive_run(calib, run_dir)
         print(f"\nRun archived to:\n  {run_dir}")

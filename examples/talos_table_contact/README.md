@@ -583,3 +583,16 @@ self-collision, nor the real-time execution/planning itself.
   `NOMINAL_CONTACT_OFFSET`) were picked by probing TALOS's own reachable
   workspace and the real `gripper_left_base_link -> fingertip` offset
   from the URDF, not invented arbitrarily -- see the docstrings for how.
+
+### Scope of saved-file checks
+
+The single-chain PAL YAML carries robot joint corrections. The fitted
+table planes and contact frames remain part of the measurement setup.
+The marker-pose verifier in FIGAROH 1.3.1 cannot evaluate the resulting
+contact gaps. Synthetic and real single-chain exports therefore print
+`NOT_EVALUATED` and record `export: not_run` in the archived stages.
+Training and held-out gap measurements remain separate. The two-chain
+YAML is a calibration report, not a deployable PAL model.
+
+[Core issue #292](https://github.com/thanhndv212/figaroh-plus/issues/292)
+tracks verification of the signed gap after reloading the robot model.

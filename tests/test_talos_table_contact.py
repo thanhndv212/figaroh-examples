@@ -271,3 +271,23 @@ class TestPlaneAndContactRecoveryOrderOfMagnitude:
             assert abs(value) < np.deg2rad(5.0) + 0.02  # generous: rad or m
         for value in split["contact"].values():
             assert abs(value) < np.deg2rad(5.0) + 0.02
+
+
+def test_contact_yaml_does_not_claim_marker_pose_parity(tmp_path, monkeypatch, capsys):
+    from figaroh.tools import geometric_calibration_export as pal
+
+    path = tmp_path / "master_calibration.yaml"
+    fit = object.__new__(TalosTableContactCalibration)
+
+    def write(calib, output, **kwargs):
+        assert calib is fit
+        Path(output).write_text("robot_state_publisher: {}")
+
+    monkeypatch.setattr(pal, "export_geometric_calibration_yaml", write)
+    fit.export_contact_yaml(path, header_comment="test")
+    assert path.is_file()
+    assert "NOT_EVALUATED" in capsys.readouterr().out
+    (stage,) = [s for s in fit.stages if s.stage == "export"]
+    assert stage.status == "not_run"
+    assert stage.artifacts == [str(path)]
+    assert "contact" in stage.reason
