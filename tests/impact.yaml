@@ -55,6 +55,7 @@ robots:
       - tests/golden/tiago_suspension_a1.json
     tests:
       - tests/test_calibration_harness_tiago.py
+      - tests/test_tiago_archive.py
       - tests/test_tiago_backlash_model.py
       - tests/test_tiago_backlash_sessions.py
       - tests/test_tiago_backlash_study.py
