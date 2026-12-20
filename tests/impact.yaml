@@ -31,6 +31,7 @@ robots:
       - examples/ur10/**
       - tests/golden/ur10_hand_eye.json
     tests:
+      - tests/test_ur10_calibration_export.py
       - tests/test_ur10_hand_eye_heldout.py
       - tests/test_ur10_hand_eye_protocol.py
       - tests/test_ur10_hand_eye_reference_run.py
@@ -167,6 +168,10 @@ robots:
 # listed robot plus the entry's own `tests`; a change to one of its `tests`
 # reruns that file only. Users were found by grepping the imports.
 shared:
+  calibration_export:
+    paths: [examples/calibration_export.py]
+    robots: [ur10]
+    tests: []
   calibration_harness:
     paths:
       - examples/calibration_harness/**
