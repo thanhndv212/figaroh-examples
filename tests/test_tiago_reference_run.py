@@ -86,7 +86,10 @@ def test_export_reloads_to_the_fit(run_dir):
         for metric in ("max_position", "max_orientation"):
             field = f"{key}_{metric}"
             assert export[field] <= 1e-9
-            assert export[field] == max(s[field] for s in export["sessions"].values())
+            # Vectorized and individual norms can round differently on Linux.
+            session_max = max(s[field] for s in export["sessions"].values())
+            assert session_max <= 1e-9
+            assert export[field] == pytest.approx(session_max, rel=1e-14, abs=0)
     assert export["other_changes"] == []
     verdict = json.loads((path / "verdict.json").read_text())
     assert verdict["stages"]["export"] == "pass"

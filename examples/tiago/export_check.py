@@ -3,7 +3,7 @@
 Fits the reference (``joint_offset``) and ``full_params`` on the training
 session, as the held-out protocol does (#27), then:
 
-- writes the URDF (``export_urdf`` with ``joint_corrections()``) and the PAL
+- writes the URDF (``export_urdf`` with ``joint_corrections()``) and the
   full, unfiltered PAL YAML against the nominal URDF;
 - verifies saved files against calibrated FK on all four sessions;
 - checks that the exported URDF differs from the nominal one only in the
