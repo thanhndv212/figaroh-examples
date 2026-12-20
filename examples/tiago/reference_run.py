@@ -24,7 +24,7 @@ Steps and what each writes into the run directory
    corrections written to the URDF/PAL file (redistributed):
    ``corrections.json``.
 4. **Export and reload**: ``calibrated.urdf`` (``export_urdf``), the PAL
-   files ``master_calibration{,_conservative}.yaml``; both reloaded with the
+   files ``master_calibration{,_conservative}.yaml``. The URDF and full YAML with the
    metrology frames must predict the fitted marker on every session
    (``export_check.json``, recorded as the verdict's export stage).
 5. **Verdict and archive**: ``verdict.json`` (solver status, scoped
@@ -47,25 +47,20 @@ from __future__ import annotations
 import argparse
 import json
 import sys
-import tempfile
 from pathlib import Path
 
 import numpy as np
-import pinocchio as pin
 
 project_root = Path(__file__).parents[2]
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from figaroh.calibration.calibration_tools import calc_updated_fkm  # noqa: E402
 from figaroh.data import Protocol  # noqa: E402
 from figaroh.tools.geometric_calibration_export import (  # noqa: E402
-    build_geometric_calibration,
     export_geometric_calibration_yaml,
 )
 from figaroh.tools.robot import load_robot  # noqa: E402
 from figaroh.tools.run_archive import archive_run, compute_run_dir  # noqa: E402
-from figaroh.tools.stages import record_stage  # noqa: E402
 from figaroh.tools.urdf_exporter import export_urdf  # noqa: E402
 from figaroh.utils.error_handling import CalibrationError  # noqa: E402
 
@@ -77,10 +72,12 @@ from examples.run_record import (  # noqa: E402
 )
 from examples.tiago.calibration import PROTOCOL, _mocap_inputs  # noqa: E402
 from examples.tiago.export_check import (  # noqa: E402
-    apply_pal,
-    changed_elements,
-    session_postures,
+    print_export,
+    verify_sessions,
 )
+
+# Existing V2 validation scripts read the protocol postures through this module.
+from examples.tiago.export_check import session_postures  # noqa: E402,F401
 from examples.tiago.heldout_protocol import (  # noqa: E402
     MOCAP,
     SETS,
@@ -93,7 +90,6 @@ TIAGO = Path(__file__).resolve().parent
 CONFIG = TIAGO / "config/tiago_unified_config.yaml"
 URDF = TIAGO / "urdf/tiago_48_schunk.urdf"
 # reloaded models must predict the fitted marker to float precision (m)
-PARITY_TOL = 1e-9
 
 
 def check_protocol(calib) -> None:
@@ -207,51 +203,7 @@ def export_and_reload(calib, run_dir: Path) -> dict:
         export_geometric_calibration_yaml(
             calib, str(run_dir / name), nominal_urdf=str(URDF), **kw
         )
-    gc = build_geometric_calibration(calib, nominal_urdf=str(URDF))[
-        "robot_state_publisher"
-    ]["geometric_calibration"]
-    frames = calib.metrology_frames()
-    with tempfile.TemporaryDirectory() as tmp:
-        pal_urdf = apply_pal(URDF, gc, Path(tmp) / "pal.urdf")
-        models = {
-            "urdf": pin.buildModelFromUrdf(str(urdf_out)),
-            "pal": pin.buildModelFromUrdf(str(pal_urdf)),
-        }
-    parity = {}
-    for _, name in SETS:
-        q = session_postures(calib.model, MOCAP / name)
-        cfg = dict(calib.calib_config, NbSample=len(q))
-        fitted = calc_updated_fkm(
-            calib.model, calib.model.createData(), calib.LM_result.x, q, cfg
-        )
-        fcfg = dict(cfg, param_name=list(frames))
-        fv = np.array(list(frames.values()))
-        parity[name] = {
-            k: float(
-                np.abs(calc_updated_fkm(m, m.createData(), fv, q, fcfg) - fitted).max()
-            )
-            for k, m in models.items()
-        }
-    worst = max(v for d in parity.values() for v in d.values())
-    changed = changed_elements(URDF, urdf_out)
-    ok = worst < PARITY_TOL and not changed["other"]
-    report = {
-        "max_abs_difference_m": parity,
-        "worst_m": worst,
-        "tolerance_m": PARITY_TOL,
-        "changed_joints": changed["joints"],
-        "other_changes": changed["other"],
-        "passed": ok,
-    }
-    record_stage(
-        calib,
-        "export",
-        "ok" if ok else "failed",
-        "URDF and PAL file reloaded with the metrology frames; marker "
-        "predictions compared with the fit on every session",
-        {"worst_reload_difference": (worst, "m")},
-    )
-    return report
+    return verify_sessions(calib, urdf_out, run_dir / "master_calibration.yaml")
 
 
 def _print_heldout(heldout: dict) -> None:
@@ -295,10 +247,7 @@ def run(args) -> int:
         f"absorbed {corrections['gauge']['absorbed_by_frames']}"
     )
     if export is not None:
-        print(
-            f"Export: reload difference {export['worst_m']:.2e} m "
-            f"(limit {PARITY_TOL:g}); joints changed {len(export['changed_joints'])}"
-        )
+        print_export(export)
 
     calib.export_html_report(output_path=str(run_dir / "report.html"))
     print("\n" + "=" * 60 + "\nVERIFICATION\n" + "=" * 60)

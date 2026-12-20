@@ -79,7 +79,17 @@ def test_export_reloads_to_the_fit(run_dir):
     path, _ = run_dir
     export = json.loads((path / "export_check.json").read_text())
     assert export["passed"]
-    assert export["worst_m"] < 1e-9
+    assert export["full_pose_status"] == "pass"
+    assert export["n_samples"] == 221
+    assert [s["n_samples"] for s in export["sessions"].values()] == [37, 62, 63, 59]
+    for key in ("urdf", "pal"):
+        for metric in ("max_position", "max_orientation"):
+            field = f"{key}_{metric}"
+            assert export[field] <= 1e-9
+            # Vectorized and individual norms can round differently on Linux.
+            session_max = max(s[field] for s in export["sessions"].values())
+            assert session_max <= 1e-9
+            assert export[field] == pytest.approx(session_max, rel=1e-14, abs=0)
     assert export["other_changes"] == []
     verdict = json.loads((path / "verdict.json").read_text())
     assert verdict["stages"]["export"] == "pass"
