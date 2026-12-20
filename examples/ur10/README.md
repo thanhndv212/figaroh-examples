@@ -464,3 +464,19 @@ Licensed under the Apache License, Version 2.0. See LICENSE file for details.
 ## Contact
 
 For questions or issues, please contact the FIGAROH development team.
+
+### Calibration export fidelity
+
+With FIGAROH 1.3.1 the full calibration command reloads the URDF and the
+unfiltered PAL YAML on the 23 retained wrist postures. It reapplies the camera
+and marker transforms outside the robot files. The export stage in
+`stages.json` records maximum position and orientation differences from the
+solved poses. Exceeding 1e-9 m or 1e-9 rad exits nonzero. The nominal FK
+comparison measures correction size, and fit residuals measure agreement
+with observations. This check provides no independent hardware evidence.
+
+Use `--no-geometric-calibration-yaml` for URDF-only verification.
+The conservative YAML omits some corrections and is excluded from parity.
+`--calibrate-only` skips URDF and PAL output. `--update-model` can export
+saved NPZ results but lacks the solved model for pose verification. This
+workflow and core 1.3.0 report fidelity as `NOT_EVALUATED`.

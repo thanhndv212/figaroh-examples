@@ -42,10 +42,8 @@ from __future__ import annotations
 import argparse
 import datetime
 import logging
-import os
 import re
 import sys
-import time
 from pathlib import Path
 
 import numpy as np
@@ -57,17 +55,12 @@ if str(project_root) not in sys.path:
 
 from examples.ur10.utils.ur10_tools import UR10Calibration  # noqa: E402
 from figaroh.tools.robot import load_robot  # noqa: E402
-from figaroh.tools.run_archive import archive_run, compute_run_dir  # noqa: E402
-from figaroh.tools.urdf_exporter import (  # noqa: E402
-    export_urdf,
-    frame_settings_doc,
-)
 from figaroh.tools.export_validation import URDFComparison  # noqa: E402
-from figaroh.tools.geometric_calibration_export import (  # noqa: E402
-    export_geometric_calibration_yaml,
+from examples.calibration_export import (  # noqa: E402
+    export_with_verification,
+    finish_calibration,
+    saved_parameters,
 )
-
-logger = logging.getLogger(__name__)
 
 DATA_DIR = "data/calibration"
 URDF_STEM = "ur10_robot"  # stem for discovering modified URDFs
@@ -379,12 +372,10 @@ def _run_calibration(
     asset_id: str | None = None,
     operator: str | None = None,
     archive: bool = False,
-) -> tuple[np.ndarray, list[str], str]:
-    """Run UR10 calibration.
-
-    Returns (result_vector, param_names, saved_path) where *saved_path*
-    is the timestamped .npz path.
-    """
+    export: bool = False,
+    output_path: str | None = None,
+) -> tuple[str | None, URDFComparison | None]:
+    """Solve and finish any requested export before archiving the run."""
     ur10 = load_robot(urdf_path, package_dirs="../../models", load_by_urdf=True)
     ur10_calib = UR10Calibration(ur10, config_path)
     ur10_calib.calib_config["known_baseframe"] = False
@@ -401,54 +392,7 @@ def _run_calibration(
             instance["operator"] = operator
         ur10_calib.calib_config["instance"] = instance
     ur10_calib.initialize()
-    result = ur10_calib.solve(plotting=plot, enable_logging=verbose, html_report=False)
-    param_names = ur10_calib.calib_config["param_name"]
-
-    # V&V report suite: compute path once, write directly
-    run_dir = None
-    if html_report or geometric_calibration_yaml or archive:
-        run_dir = compute_run_dir(ur10_calib)
-
-    if html_report:
-        ur10_calib.export_html_report(output_path=str(run_dir / "report.html"))
-
-    if geometric_calibration_yaml:
-        try:
-            export_geometric_calibration_yaml(
-                ur10_calib,
-                str(run_dir / "master_calibration.yaml"),
-                header_comment="UR10 calibration -- full",
-            )
-            export_geometric_calibration_yaml(
-                ur10_calib,
-                str(run_dir / "master_calibration_conservative.yaml"),
-                min_sigma=2.0,
-                header_comment="UR10 calibration -- conservative (>=2sigma)",
-            )
-            print(f"Geometric calibration YAML written to {run_dir}")
-        except Exception as e:
-            logger.warning("Skipping geometric_calibration_yaml export: %s", e)
-
-    if archive:
-        archive_run(ur10_calib, run_dir)
-
-    if run_dir:
-        print(f"Results written to: {run_dir}")
-
-    # --update-model exports these saved results to a URDF, so a failed
-    # fit must not leave a file behind (raises CalibrationError). The
-    # gate is new in core after 0.7.0; older cores skip it.
-    require_exportable = getattr(ur10_calib, "require_exportable", None)
-    if require_exportable is not None:
-        require_exportable()
-
-    # Save with timestamp
-    os.makedirs(DATA_DIR, exist_ok=True)
-    ts = _timestamp_str()
-    saved_path = os.path.join(DATA_DIR, f"calibration_results_{ts}.npz")
-    np.savez(saved_path, result=result.x, param_names=param_names)
-    print(f"Calibration results saved to {saved_path}")
-
+    ur10_calib.solve(plotting=plot, enable_logging=verbose, html_report=False)
     # Post-calibration residual summary -- read from evaluation_metrics
     # (already computed and printed in more detail by print_quality_report()
     # inside solve()) rather than recomputing independently, so there's a
@@ -457,7 +401,7 @@ def _run_calibration(
     # happened to use.
     metrics = ur10_calib.evaluation_metrics
     overall = metrics["per_dof_stats"]["overall"]
-    print(f"\nPost-calibration residual statistics (log map):")
+    print("\nPost-calibration residual statistics (log map):")
     print(f"  Position RMSE:    {overall['pos_rmse_mm']:.2f} mm")
     print(f"  Orientation RMSE: {overall['orient_rmse_deg']:.4f} deg")
     print(f"  Position MAE:     {overall['pos_mae_mm']:.2f} mm")
@@ -468,83 +412,18 @@ def _run_calibration(
     print(f"  Overall RMSE:     {metrics['rmse']:.6f}")
     print(f"  Overall MAE:      {metrics['mae']:.6f}")
 
-    return result.x, param_names, saved_path
-
-
-# ── Export + verify ─────────────────────────────────────────────────
-
-
-def export_with_verification(
-    params: dict,
-    nominal_urdf: str | Path,
-    *,
-    output_path: str | Path | None = None,
-    calibration_type: str = "mocap",
-    verbose: bool = False,
-) -> tuple[str, URDFComparison, object]:
-    """Export URDF with joint-level params and verify via URDFComparison.
-
-    Args:
-        params: Dict of {param_name: value} (joint + frame params).
-                Frame params are auto-detected and NOT applied.
-        nominal_urdf: Path to the nominal URDF.
-        output_path: Path for modified URDF.  If None, generates
-                     a timestamped path: urdf/<stem>_modified_<ts>.urdf.
-        calibration_type: Passed to frame_settings_doc().
-        verbose: Enable verbose logging.
-
-    Returns:
-        (modified_urdf_path, comparison, errors) where *errors* is a
-        FkConsistencyResult from ``comparison.fk_consistency_check()``.
-    """
-    nominal_path = Path(nominal_urdf)
-
-    # Generate timestamped output path if none provided
-    if output_path is None:
-        stem = nominal_path.stem
-        ts = _timestamp_str()
-        output_path = str(nominal_path.parent / f"{stem}_modified_{ts}.urdf")
-
-    # Export URDF — export_urdf() auto-splits joint vs frame params
-    modified_path = export_urdf(
-        str(nominal_path),
-        params,
-        output_path=str(output_path),
+    return finish_calibration(
+        ur10_calib,
+        urdf_path,
+        robot="UR10",
+        saved_path=Path(DATA_DIR) / f"calibration_results_{_timestamp_str()}.npz",
+        export=export,
+        output_path=output_path,
+        write_pal=geometric_calibration_yaml,
+        html_report=html_report,
+        archive=archive,
         verbose=verbose,
     )
-
-    # Show metrology frame documentation
-    frame_settings_doc(calibration_type=calibration_type, verbose=verbose)
-
-    # Print metrology-frame params (not auto-applied)
-    frame_params = {
-        k: v for k, v in params.items() if k.startswith(("base_", "pEE", "phiEE"))
-    }
-    if frame_params:
-        print("\nMetrology frame parameters (NOT auto-applied to URDF):")
-        for k, v in sorted(frame_params.items()):
-            print(f"  {k} = {v:.6f}")
-        print(
-            "  → These define the calibration-setup transform and must be\n"
-            "    configured in your controller or pipeline. See\n"
-            "    frame_settings_doc() for defaults and explanations."
-        )
-    else:
-        print("\nNo metrology frame parameters in calibration result.")
-
-    # URDF export consistency check
-
-    print("URDF export consistency check (nominal vs. exported URDF)")
-    print("=" * 60)
-    comp = URDFComparison(str(nominal_path), modified_path)
-    errors = comp.fk_consistency_check(n_samples=200)
-    print(f"  Position RMSE:    {errors.rmse_position * 1000:.2f} mm")
-    print(f"  Orientation RMSE: {errors.rmse_orientation * 180 / np.pi:.4f} deg")
-    print(f"  Max position:     {errors.max_position * 1000:.2f} mm")
-    print(f"  Max orientation:  {errors.max_orientation * 180 / np.pi:.4f} deg")
-    print(f"  (samples: {len(errors.per_sample)})")
-
-    return modified_path, comp, errors
 
 
 # ── Visual validation ───────────────────────────────────────────────
@@ -588,10 +467,7 @@ def _run_update_model(args: argparse.Namespace) -> None:
     """Load saved .npz → export URDF → verify FK."""
     npz_path = args.model if args.model else _select_npz()
     print(f"\nLoading calibration results from: {npz_path}")
-    data = np.load(npz_path)
-    result_x = data["result"]
-    param_names = list(data["param_names"])
-    params = dict(zip(param_names, result_x))
+    params = saved_parameters(npz_path)
     print(f"Loaded {len(params)} calibration parameters.")
 
     modified_urdf, comp, errors = export_with_verification(
@@ -681,10 +557,9 @@ def main() -> None:
             sys.exit(1)
 
         # ── Phase 1: Calibration ──
-        result_x = None
-        param_names = None
+        modified_urdf = comp = None
         if "calibrate" in steps:
-            result_x, param_names, saved_path = _run_calibration(
+            modified_urdf, comp = _run_calibration(
                 str(urdf_path),
                 str(config_path),
                 plot=not args.no_plot,
@@ -695,31 +570,18 @@ def main() -> None:
                 asset_id=args.asset_id,
                 operator=args.operator,
                 archive=args.archive,
+                export="export" in steps,
+                output_path=args.output,
             )
             if args.calibrate_only:
                 print(
-                    f"\nTip: Run `python calibration.py --update-model` "
-                    f"to export URDF and verify FK."
+                    "\nTip: Run `python calibration.py --update-model` "
+                    "to export URDF and compare it with nominal FK."
                 )
                 return
-        else:
-            # Load latest saved results if needed for export
-            if "export" in steps or "verify" in steps or "viz" in steps:
-                npz_path = _select_npz()
-                print(f"Loading calibration results from: {npz_path}")
-                data = np.load(npz_path)
-                result_x = data["result"]
-                param_names = list(data["param_names"])
-
-        params = dict(zip(param_names, result_x))
-        print(f"\nLoaded {len(params)} calibration parameters.")
-
-        # ── Phase 2: Export + verify ──
-        comp = None
-        modified_urdf = None
-        if "export" in steps and params is not None:
-            modified_urdf, comp, errors = export_with_verification(
-                params,
+        elif "export" in steps:
+            modified_urdf, comp, _ = export_with_verification(
+                saved_parameters(_select_npz()),
                 str(urdf_path),
                 output_path=args.output,
                 verbose=args.verbose,
@@ -730,13 +592,10 @@ def main() -> None:
             show_validation(comp)
 
         print("\n" + "=" * 60)
-        if result_x is not None:
-            if modified_urdf:
-                print("Calibration + export complete.")
-                print(f"  Nominal URDF:  {urdf_path}")
-                print(f"  Modified URDF: {modified_urdf}")
-            elif args.calibrate_only:
-                print("Calibration results saved.")
+        if modified_urdf:
+            print("Export complete.")
+            print(f"  Nominal URDF:  {urdf_path}")
+            print(f"  Modified URDF: {modified_urdf}")
         print("=" * 60)
 
     except Exception as e:
