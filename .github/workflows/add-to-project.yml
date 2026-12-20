@@ -1,0 +1,27 @@
+name: Add to project
+
+# Put new issues and pull requests on the FIGAROH Roadmap project board.
+# The board's own "Auto-add" workflow covers figaroh-plus; this covers
+# figaroh-examples. pull_request_target lets fork PRs reach the secret; it is
+# safe here because no code from the PR is checked out or run.
+
+on:
+  issues:
+    types: [opened, reopened, transferred]
+  pull_request_target:
+    types: [opened, reopened]
+
+permissions: {}
+
+jobs:
+  add-to-project:
+    name: Add to FIGAROH Roadmap
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/add-to-project@f2c1f1fa649a891be84948ea89b5dfba1526ef05 # v2.0.1
+        with:
+          project-url: https://github.com/users/thanhndv212/projects/7
+          # Classic PAT with the `project` scope (user-owned projects do not
+          # accept fine-grained tokens).
+          github-token: ${{ secrets.ADD_TO_PROJECT_PAT }}
