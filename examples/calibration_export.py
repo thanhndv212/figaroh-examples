@@ -29,6 +29,11 @@ from figaroh.tools.run_archive import archive_run, compute_run_dir
 from figaroh.tools.stages import record_stage
 from figaroh.tools.urdf_exporter import export_urdf, frame_settings_doc
 
+try:
+    from figaroh.tools.ur_kinematics_export import export_ur_kinematics_yaml
+except ImportError:  # figaroh < 1.5
+    export_ur_kinematics_yaml = None
+
 
 def export_with_verification(
     params: dict,
@@ -118,7 +123,7 @@ def saved_parameters(path):
     return params
 
 
-def _verify(fit, nominal, urdf, pal):
+def _verify(fit, nominal, urdf, pal, ur=None):
     """Check actual files on retained postures, independently of nominal FK."""
     verify = getattr(export_validation, "verify_calibration_export", None)
     if verify is None:
@@ -126,6 +131,8 @@ def _verify(fit, nominal, urdf, pal):
         record_stage(fit, "export", "not_run", reason)
         print(f"Export fidelity: NOT_EVALUATED ({reason})")
         return
+    # Cores before 1.5 don't know ur_kinematics, and never write that file.
+    extra = {} if ur is None else {"ur_kinematics": ur}
     result = verify(
         fit,
         nominal_urdf=nominal,
@@ -134,9 +141,14 @@ def _verify(fit, nominal, urdf, pal):
         configurations=fit.q_measured,
         atol_position=1e-9,
         atol_orientation=1e-9,
+        **extra,
     )
     print(f"Export fidelity against fitted FK ({result.n_samples} postures)")
-    for name, errors in (("URDF", result.urdf), ("PAL YAML", result.pal)):
+    for name, errors in (
+        ("URDF", result.urdf),
+        ("PAL YAML", result.pal),
+        ("UR kinematics", getattr(result, "ur", None)),
+    ):
         if errors is not None:
             print(
                 f"  {name} max position {errors.max_position:.3e} m, "
@@ -145,6 +157,21 @@ def _verify(fit, nominal, urdf, pal):
     if not result.passed:
         raise ValueError("Export fidelity: FAIL")
     print("Export fidelity: PASS")
+
+
+def _write_ur_kinematics(fit, nominal_kinematics, path, robot):
+    """Write the UR driver's kinematics file, or say why it isn't written."""
+    if export_ur_kinematics_yaml is None:
+        print("UR kinematics file: not written (requires figaroh >= 1.5)")
+        return None
+    export_ur_kinematics_yaml(
+        fit,
+        str(path),
+        nominal_kinematics=str(nominal_kinematics),
+        header_comment=f"{robot} calibration",
+    )
+    print(f"UR kinematics file written to: {path}")
+    return path
 
 
 def finish_calibration(
@@ -159,10 +186,17 @@ def finish_calibration(
     html_report,
     archive,
     verbose,
+    ur_kinematics=None,
 ):
-    """Keep the original fit for diagnostics and use joint corrections for export."""
+    """Keep the original fit for diagnostics and use joint corrections for export.
+
+    ``ur_kinematics`` is the kinematics file of the nominal arm, for a Universal
+    Robots arm only. The calibrated one is written to the run directory.
+    """
     write_pal = export and write_pal
-    run_dir = compute_run_dir(fit) if html_report or archive or write_pal else None
+    write_ur = export and ur_kinematics is not None
+    needs_dir = html_report or archive or write_pal or write_ur
+    run_dir = compute_run_dir(fit) if needs_dir else None
     modified = comparison = None
     try:
         fit.require_exportable()
@@ -193,13 +227,18 @@ def finish_calibration(
                     min_sigma=2.0,
                     header_comment=f"{robot} calibration -- conservative (>=2sigma)",
                 )
+            ur = None
+            if write_ur:
+                ur = _write_ur_kinematics(
+                    fit, ur_kinematics, run_dir / "ur_kinematics.yaml", robot
+                )
             modified, comparison, _ = export_with_verification(
                 params,
                 nominal,
                 output_path=output_path,
                 verbose=verbose,
             )
-            _verify(fit, nominal, modified, pal)
+            _verify(fit, nominal, modified, pal, ur)
     except Exception as exc:
         # The core records verification failures, but writing can fail earlier.
         if export and not any(
