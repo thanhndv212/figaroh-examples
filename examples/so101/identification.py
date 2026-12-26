@@ -138,6 +138,7 @@ def run_identification(args: argparse.Namespace) -> SO101Identification:
         save_results=False,
         wls=wls,
         html_report=False,
+        report=True,
     )
     return iden
 

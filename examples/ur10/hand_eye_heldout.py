@@ -193,6 +193,7 @@ def fit(
             enable_logging=False,
             html_report=False,
             max_iterations=max_iterations,
+            report=False,
         )
     return calib
 

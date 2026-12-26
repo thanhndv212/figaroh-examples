@@ -236,6 +236,7 @@ always:
   - tests/test_robot_configs.py
   - tests/test_data_inventory.py
   - tests/test_impact.py
+  - tests/test_solve_output_flags.py
 
 # Changing these runs the always set only. The impact map itself is here:
 # it only steers selection, and tests/test_impact.py (always run) checks

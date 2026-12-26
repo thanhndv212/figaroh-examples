@@ -80,7 +80,12 @@ def test_default_validation_runs_through_the_identification_consumer(monkeypatch
     ident.initialize(truncate=TRUNCATE)
     assert ident._val_available
     ident.solve(
-        decimate=True, plotting=False, save_results=False, html_report=False, wls=False
+        decimate=True,
+        plotting=False,
+        save_results=False,
+        html_report=False,
+        wls=False,
+        report=False,
     )
     metrics = ident._compute_validation_metrics()
     assert metrics and np.isfinite(metrics["rmse_identified"])

@@ -204,6 +204,7 @@ def make_study(side: str, robot=None) -> sim.SimulationStudy:
                 max_iterations=1 if level == "table_contact" else 3,
                 enable_logging=False,
                 html_report=False,
+                report=False,
             )
         names = list(calib.calib_config["param_name"])
         x = np.asarray(result.x, dtype=float)

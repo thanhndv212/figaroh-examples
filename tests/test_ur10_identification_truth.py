@@ -175,7 +175,7 @@ def test_differentiated_positions_are_aligned():
 def test_core_pipeline_recovers_truth():
     with contextlib.redirect_stdout(io.StringIO()):
         ident = it.identification()
-        ident.solve(decimate=False, plotting=False)
+        ident.solve(decimate=False, plotting=False, report=False)
         metrics = ident._compute_validation_metrics()
     protocol = it.protocol()
     names = protocol["rank"]["base_names"]
@@ -200,7 +200,7 @@ def test_core_pipeline_recovers_truth_from_a_joint_subset():
     joints = [it.JOINTS[i] for i in picked]
     with contextlib.redirect_stdout(io.StringIO()):
         ident = it.identification(joints=joints)
-        ident.solve(decimate=False, plotting=False)
+        ident.solve(decimate=False, plotting=False, report=False)
         metrics = ident._compute_validation_metrics()
     train = it.read_split("train")
     n = len(train["t"])

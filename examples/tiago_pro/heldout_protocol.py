@@ -141,7 +141,9 @@ def fit(
         if frames_only:
             joints = [n for n in calib.calib_config["param_name"] if not is_frame(n)]
             drop_calibration_parameters(calib.calib_config, joints)
-        calib.solve(plotting=False, enable_logging=False, html_report=False)
+        calib.solve(
+            plotting=False, enable_logging=False, html_report=False, report=False
+        )
     return calib
 
 

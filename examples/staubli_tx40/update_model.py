@@ -104,7 +104,12 @@ def physical_fit(robot, args) -> TX40Identification:
     }
     iden.initialize()
     iden.solve(
-        decimate=True, plotting=False, save_results=False, wls=True, html_report=False
+        decimate=True,
+        plotting=False,
+        save_results=False,
+        wls=True,
+        html_report=False,
+        report=False,
     )
     return iden
 

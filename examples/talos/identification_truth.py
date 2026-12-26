@@ -344,7 +344,7 @@ def run_case(seed: int, level: float) -> dict:
     ident = SimulatedIdentification(train)
     with contextlib.redirect_stdout(io.StringIO()):  # core's quality report
         ident.initialize()
-        ident.solve(decimate=False, plotting=False, save_results=False)
+        ident.solve(decimate=False, plotting=False, save_results=False, report=False)
 
     W_b = ident.dynamic_regressor_base
     phi = np.asarray(ident.phi_base, dtype=float)

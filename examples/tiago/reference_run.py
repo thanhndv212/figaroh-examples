@@ -130,7 +130,7 @@ def _fit(asset_id: str | None, operator: str | None) -> TiagoCalibration:
         )
         calib.calib_config["instance"] = instance
     calib.initialize()
-    calib.solve(plotting=False, enable_logging=False, html_report=False)
+    calib.solve(plotting=False, enable_logging=False, html_report=False, report=False)
     return calib
 
 
