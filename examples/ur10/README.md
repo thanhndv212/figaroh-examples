@@ -297,6 +297,9 @@ task.save_results("results/")
 # Full pipeline: calibrate → plot → save → export → viser viz
 python calibration.py
 
+# Your own robot: its URDF and the kinematics file that URDF was generated from
+python calibration.py --urdf my_ur10e.urdf --ur-kinematics my_robot_calibration.yaml
+
 # Calibrate only (save timestamped .npz, skip export)
 python calibration.py --calibrate-only
 
@@ -475,8 +478,20 @@ solved poses. Exceeding 1e-9 m or 1e-9 rad exits nonzero. The nominal FK
 comparison measures correction size, and fit residuals measure agreement
 with observations. This check provides no independent hardware evidence.
 
-Use `--no-geometric-calibration-yaml` for URDF-only verification.
+With FIGAROH 1.5 or later the command also writes `ur_kinematics.yaml` to the
+run directory and checks it on the same postures. The UR ROS 2 description and
+driver read this file (`kinematics_params_file`). Its `hash` is copied from the
+input file. The bundled URDF uses the description's default UR10e file, which
+isn't extracted from a robot: the driver warns when its hash differs from the
+robot's. For your robot, calibrate a URDF generated from the file extracted from
+it, and pass that file with `--ur-kinematics`.
+The driver compares only the hash, so it can't tell the calibrated file from the
+extracted one: keep both. The camera and marker transforms aren't in the file.
+`--no-ur-kinematics` skips it.
+
+Use `--no-geometric-calibration-yaml --no-ur-kinematics` for URDF-only
+verification.
 The conservative YAML omits some corrections and is excluded from parity.
-`--calibrate-only` skips URDF and PAL output. `--update-model` can export
+`--calibrate-only` skips URDF, PAL and UR output. `--update-model` can export
 saved NPZ results but lacks the solved model for pose verification. This
 workflow and core 1.3.0 report fidelity as `NOT_EVALUATED`.

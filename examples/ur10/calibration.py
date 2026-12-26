@@ -64,6 +64,9 @@ from examples.calibration_export import (  # noqa: E402
 
 DATA_DIR = "data/calibration"
 URDF_STEM = "ur10_robot"  # stem for discovering modified URDFs
+NOMINAL_URDF = "urdf/ur10_robot.urdf"
+# The bundled URDF has the dimensions of a UR10e, not of a UR10.
+NOMINAL_KINEMATICS = "../../models/ur_description/config/ur10e/default_kinematics.yaml"
 
 
 # ── Timestamp and file discovery helpers ────────────────────────────
@@ -232,7 +235,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--urdf",
         type=str,
-        default="urdf/ur10_robot.urdf",
+        default=NOMINAL_URDF,
         help="Path to robot URDF file (nominal model) (default: %(default)s)",
     )
     parser.add_argument(
@@ -319,6 +322,25 @@ def parse_args() -> argparse.Namespace:
             "--no-geometric-calibration-yaml to skip."
         ),
     )
+    ur_file = parser.add_mutually_exclusive_group()
+    ur_file.add_argument(
+        "--ur-kinematics",
+        type=str,
+        default=None,
+        metavar="PATH",
+        help=(
+            "Kinematics file --urdf was generated from: the one extracted "
+            "from your robot, or the UR description's default. The calibrated "
+            "one is written to the run directory as ur_kinematics.yaml "
+            "(requires figaroh >= 1.5). Default: the UR10e default file for "
+            "the bundled URDF, no file for another --urdf."
+        ),
+    )
+    ur_file.add_argument(
+        "--no-ur-kinematics",
+        action="store_true",
+        help="Don't write the calibrated UR kinematics file.",
+    )
     parser.add_argument(
         "--asset-id",
         type=str,
@@ -354,7 +376,11 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Enable verbose (INFO) logging.",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    bundled = Path(args.urdf).resolve() == Path(NOMINAL_URDF).resolve()
+    if args.ur_kinematics is None and bundled and not args.no_ur_kinematics:
+        args.ur_kinematics = NOMINAL_KINEMATICS
+    return args
 
 
 # ── Calibration ─────────────────────────────────────────────────────
@@ -374,6 +400,7 @@ def _run_calibration(
     archive: bool = False,
     export: bool = False,
     output_path: str | None = None,
+    ur_kinematics: str | None = None,
 ) -> tuple[str | None, URDFComparison | None]:
     """Solve and finish any requested export before archiving the run."""
     ur10 = load_robot(urdf_path, package_dirs="../../models", load_by_urdf=True)
@@ -423,6 +450,7 @@ def _run_calibration(
         html_report=html_report,
         archive=archive,
         verbose=verbose,
+        ur_kinematics=ur_kinematics,
     )
 
 
@@ -572,6 +600,7 @@ def main() -> None:
                 archive=args.archive,
                 export="export" in steps,
                 output_path=args.output,
+                ur_kinematics=args.ur_kinematics,
             )
             if args.calibrate_only:
                 print(

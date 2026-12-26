@@ -109,6 +109,61 @@ def test_calibrate_only_skips_both_files(run, tmp_path):
     assert list(tmp_path.glob("*.npz"))
     assert not list(tmp_path.rglob("*.urdf"))
     assert not list(tmp_path.rglob("master_calibration*.yaml"))
+    assert not list(tmp_path.rglob("ur_kinematics.yaml"))
+
+
+def test_ur_kinematics_file(run, tmp_path, capsys):
+    pytest.importorskip("figaroh.tools.ur_kinematics_export")
+    run("--no-geometric-calibration-yaml")
+    assert "UR kinematics max position" in capsys.readouterr().out
+    stage = export_stage(tmp_path)
+    assert stage["status"] == "ok"
+    for metric in ("position", "orientation"):
+        assert stage["metrics"][f"ur_max_{metric}"]["value"] <= 1e-9
+    (path,) = tmp_path.rglob("ur_kinematics.yaml")
+    written = yaml.safe_load(path.read_text())["kinematics"]
+    nominal = yaml.safe_load(Path(cli.NOMINAL_KINEMATICS).read_text())["kinematics"]
+    assert written["hash"] == nominal["hash"]
+    assert written["forearm"] != nominal["forearm"]
+
+
+def test_damaged_ur_kinematics_fails(run, tmp_path, monkeypatch):
+    pytest.importorskip("figaroh.tools.ur_kinematics_export")
+
+    def copy_input(fit, path, *, nominal_kinematics, **kwargs):
+        Path(path).write_bytes(Path(nominal_kinematics).read_bytes())
+
+    monkeypatch.setattr(exports, "export_ur_kinematics_yaml", copy_input)
+    with pytest.raises(SystemExit) as exc:
+        run("--no-geometric-calibration-yaml")
+    assert exc.value.code == 1
+    stage = export_stage(tmp_path)
+    assert stage["status"] == "failed"
+    assert "ur" in stage["reason"]
+    assert stage["metrics"]["urdf_max_position"]["value"] < 1e-9
+
+
+def test_core_before_15_skips_the_ur_file(run, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(exports, "export_ur_kinematics_yaml", None)
+    run()
+    assert "requires figaroh >= 1.5" in capsys.readouterr().out
+    assert export_stage(tmp_path)["status"] == "ok"
+    assert not list(tmp_path.rglob("ur_kinematics.yaml"))
+
+
+@pytest.mark.parametrize(
+    "flags, expected",
+    [
+        ([], cli.NOMINAL_KINEMATICS),
+        (["--no-ur-kinematics"], None),
+        (["--urdf", "other.urdf"], None),
+        (["--urdf", "other.urdf", "--ur-kinematics", "mine.yaml"], "mine.yaml"),
+    ],
+)
+def test_ur_kinematics_input(monkeypatch, flags, expected):
+    monkeypatch.chdir(Path(cli.__file__).parent)
+    monkeypatch.setattr(sys, "argv", ["calibration.py", *flags])
+    assert cli.parse_args().ur_kinematics == expected
 
 
 def test_core_130_and_legacy_results(tmp_path, monkeypatch, capsys):
