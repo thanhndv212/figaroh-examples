@@ -176,7 +176,8 @@ def main(args: argparse.Namespace) -> None:
             plotting=True,  # Generate identification plots
             save_results=False,  # Save parameters to CSV files
             wls=wls_enabled,  # Weighted least squares refinement
-            html_report=False,  # Never write to library's default path
+            html_report=False,
+            report=True,  # Never write to library's default path
         )
 
         # Print results summary

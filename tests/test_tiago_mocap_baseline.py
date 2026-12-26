@@ -86,7 +86,9 @@ def calibrated(monkeypatch_module):
         calib.calib_config["known_baseframe"] = False
         calib.calib_config["known_tipframe"] = False
         calib.initialize()
-        calib.solve(plotting=False, enable_logging=False, html_report=False)
+        calib.solve(
+            plotting=False, enable_logging=False, html_report=False, report=False
+        )
     return calib
 
 

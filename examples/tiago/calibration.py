@@ -451,7 +451,9 @@ def _run_calibration(
             instance["operator"] = operator
         tiago_calib.calib_config["instance"] = instance
     tiago_calib.initialize()
-    result = tiago_calib.solve(plotting=plot, enable_logging=verbose, html_report=False)
+    result = tiago_calib.solve(
+        plotting=plot, enable_logging=verbose, html_report=False, report=True
+    )
     param_names = tiago_calib.calib_config["param_name"]
 
     # Save with timestamp

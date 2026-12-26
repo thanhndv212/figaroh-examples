@@ -195,6 +195,8 @@ def main():
     calib.solve(
         max_iterations=3,
         html_report=args.html_report,
+        enable_logging=True,
+        report=True,
     )
 
     write_calibration_results(calib, args.output)

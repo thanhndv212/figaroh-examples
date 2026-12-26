@@ -195,7 +195,9 @@ def make_calib(
             ]
             drop_calibration_parameters(cfg, joints)
         if solve:
-            calib.solve(plotting=False, enable_logging=False, html_report=False)
+            calib.solve(
+                plotting=False, enable_logging=False, html_report=False, report=False
+            )
     return calib
 
 

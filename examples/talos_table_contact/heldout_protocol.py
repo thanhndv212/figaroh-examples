@@ -139,6 +139,7 @@ def fit_model(robot, side, label, train_csv, random_seed=None) -> Fitted:
             max_iterations=1 if level == "table_contact" else 3,
             enable_logging=False,
             html_report=False,
+            report=False,
         )
     return Fitted(side, calib, result.x, time.time() - t0)
 

@@ -96,7 +96,9 @@ def fit(
                 if not (n.startswith("base_") or "EE" in n)
             ]
             drop_calibration_parameters(calib.calib_config, joints)
-        calib.solve(plotting=False, enable_logging=False, html_report=False)
+        calib.solve(
+            plotting=False, enable_logging=False, html_report=False, report=False
+        )
     return calib
 
 

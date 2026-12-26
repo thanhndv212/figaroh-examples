@@ -88,7 +88,11 @@ def test_structural_unanchored_is_the_frozen_136_result(robot):
     for side, cfg in (("left", LEFT_CONFIG), ("right", RIGHT_CONFIG)):
         calib = _build_chain(robot, cfg, DATA_DIR / f"{side}_train.csv", anchor=False)
         result = calib.solve(
-            method="lm", max_iterations=3, enable_logging=False, html_report=False
+            method="lm",
+            max_iterations=3,
+            enable_logging=False,
+            html_report=False,
+            report=False,
         )
         n_dx[side] = calib.n_deltaX
         _load_split(calib, _load_real_touches(DATA_DIR / f"{side}_validation.csv"))
@@ -108,7 +112,11 @@ def test_structural_re_anchored(robot):
     for side, cfg in (("left", LEFT_CONFIG), ("right", RIGHT_CONFIG)):
         calib = _build_chain(robot, cfg, DATA_DIR / f"{side}_train.csv")
         result = calib.solve(
-            method="lm", max_iterations=3, enable_logging=False, html_report=False
+            method="lm",
+            max_iterations=3,
+            enable_logging=False,
+            html_report=False,
+            report=False,
         )
         assert calib.n_deltaX == {"left": 50, "right": 57}[side]
         _load_split(calib, _load_real_touches(DATA_DIR / f"{side}_validation.csv"))
@@ -198,7 +206,11 @@ def test_exact_jacobian_matches_finite_difference(robot):
     names = list(calib.calib_config["param_name"])
     rng = np.random.default_rng(3)
     fitted = calib.solve(
-        method="lm", max_iterations=1, enable_logging=False, html_report=False
+        method="lm",
+        max_iterations=1,
+        enable_logging=False,
+        html_report=False,
+        report=False,
     ).x
     for x in (np.zeros(len(names)), fitted, rng.normal(0.0, 2e-3, len(names))):
         exact = calib.measurement_jacobian(names, x)
@@ -217,7 +229,11 @@ def test_table_contact_baseline(robot):
     assert calib.n_deltaX == 0
     assert calib.regularization_coefficient == 0.0
     result = calib.solve(
-        method="lm", max_iterations=1, enable_logging=False, html_report=False
+        method="lm",
+        max_iterations=1,
+        enable_logging=False,
+        html_report=False,
+        report=False,
     )
     assert np.all(np.isfinite(result.x)) and len(result.x) == 5
     m = calib.gap_metrics(result.x)

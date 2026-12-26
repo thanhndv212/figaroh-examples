@@ -406,7 +406,9 @@ def fit_elastic(data_file: Path, elastic: bool, position_only=False):
                 if n.startswith("k_") and n.endswith(RIGID_JOINTS)
             ]
             drop_calibration_parameters(calib.calib_config, drop)
-            calib.solve(plotting=False, enable_logging=False, html_report=False)
+            calib.solve(
+                plotting=False, enable_logging=False, html_report=False, report=False
+            )
     finally:
         config.unlink(missing_ok=True)
     return calib

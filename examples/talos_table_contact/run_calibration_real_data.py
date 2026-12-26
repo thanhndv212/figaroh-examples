@@ -187,7 +187,11 @@ def anchored_table_pose(robot, config_path, train_csv):
         robot, config_path, train_csv, fit_level="table_contact", anchor=False
     )
     result = base.solve(
-        method="lm", max_iterations=1, enable_logging=False, html_report=False
+        method="lm",
+        max_iterations=1,
+        enable_logging=False,
+        html_report=False,
+        report=False,
     )
     plane = base.split_params(result.x)["plane"]
     z, phix, thetay = (
@@ -277,6 +281,7 @@ def _run_single_chain(
         max_iterations=3,
         enable_logging=False,
         html_report=False,
+        report=True,
     )
     train_after = calib.gap_metrics(result.x)
     _print_metrics("Training-set gap:", train_before, train_after)

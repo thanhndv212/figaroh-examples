@@ -115,6 +115,7 @@ def _case(name: str, expected: dict, processing: dict):
                 "plotting": False,
                 "save_results": False,
                 "html_report": False,
+                "report": False,
             },
             scope="execution",
             expected=expected,

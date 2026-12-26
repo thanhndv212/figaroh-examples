@@ -200,7 +200,7 @@ def build(method: str):
 def solve(ident) -> float:
     t0 = time.perf_counter()
     with _quiet():
-        ident.solve(decimate=True, plotting=False, save_results=False, html_report=False)
+        ident.solve(decimate=True, plotting=False, save_results=False, html_report=False, report=False)
     return time.perf_counter() - t0
 
 

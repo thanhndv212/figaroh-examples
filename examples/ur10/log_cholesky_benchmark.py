@@ -376,7 +376,7 @@ def run_pipeline(method: str, noise: str, seed, val_seed, excitation: str = "ful
         pf.pop("log_cholesky", None)
     t0 = time.perf_counter()
     with _quiet():
-        ident.solve(decimate=False, plotting=False, save_results=False)
+        ident.solve(decimate=False, plotting=False, save_results=False, report=False)
     return ident, time.perf_counter() - t0
 
 

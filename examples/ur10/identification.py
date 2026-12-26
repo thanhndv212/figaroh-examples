@@ -179,6 +179,7 @@ def main(args: argparse.Namespace) -> None:
             save_results=False,
             html_report=False,  # Never write to library's default path
             wls=wls_enabled,
+            report=True,
         )
 
         # Display results

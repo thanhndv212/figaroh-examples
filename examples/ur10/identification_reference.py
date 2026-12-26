@@ -127,7 +127,7 @@ def case_truth(args, name="truth", config=CONFIG, extra=None) -> ref.Case:
         nominal_urdf=truth.URDF,
         config=config,
         build=builder(config),
-        solve_kwargs={"decimate": False, "plotting": False},
+        solve_kwargs={"decimate": False, "plotting": False, "report": False},
         scope="prediction",
         profile=PROFILE,
         expected={

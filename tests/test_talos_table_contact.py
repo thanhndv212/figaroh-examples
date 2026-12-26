@@ -142,6 +142,7 @@ def _calibrate(tmp_path_factory, n_train_per_session, n_val_per_session):
         max_iterations=3,
         enable_logging=False,
         html_report=False,
+        report=False,
     )
     train_after = calib.gap_metrics(result.x)
 

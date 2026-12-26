@@ -70,6 +70,7 @@ def solved_chain(tmp_path_factory):
         outlier_threshold=3.0,
         enable_logging=False,
         html_report=False,
+        report=False,
     )
     return {"calib": calib, "result": result}
 

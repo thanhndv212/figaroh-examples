@@ -72,6 +72,7 @@ def _solve(calib):
         outlier_threshold=3.0,
         enable_logging=False,
         html_report=False,
+        report=False,
     )
     after = calib.gap_metrics(result.x)
     return var0, result, before, after

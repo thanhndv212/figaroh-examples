@@ -400,6 +400,7 @@ def _run_calibration(
         plotting=plot,
         enable_logging=verbose,
         html_report=False,
+        report=True,
     )
     # Post-calibration residual summary -- read from evaluation_metrics
     # (already computed and printed in more detail by print_quality_report()

@@ -344,6 +344,7 @@ def main() -> TiagoIdentification | None:
             save_results=False,
             html_report=False,  # Never write to library's default path
             wls=wls_enabled,
+            report=True,
         )
 
         # Print results summary

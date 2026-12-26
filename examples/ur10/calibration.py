@@ -419,7 +419,9 @@ def _run_calibration(
             instance["operator"] = operator
         ur10_calib.calib_config["instance"] = instance
     ur10_calib.initialize()
-    ur10_calib.solve(plotting=plot, enable_logging=verbose, html_report=False)
+    ur10_calib.solve(
+        plotting=plot, enable_logging=verbose, html_report=False, report=True
+    )
     # Post-calibration residual summary -- read from evaluation_metrics
     # (already computed and printed in more detail by print_quality_report()
     # inside solve()) rather than recomputing independently, so there's a

@@ -196,7 +196,8 @@ def main():
         method="lm",
         max_iterations=3,
         enable_logging=False,
-        html_report=False,  # exported explicitly below, with a chosen path
+        html_report=False,
+        report=True,  # exported explicitly below, with a chosen path
     )
 
     train_after = calib.gap_metrics(result.x)
