@@ -35,17 +35,22 @@ Random segments then have condition numbers of 290 to 760.
 
 ## 3. Result
 
-Seed 0, figaroh-plus `devel` `cf0f7a8`, figaroh-examples `main` `1dac70f`
-plus this change; `figaroh-dev`, macOS arm64, run alone.
+Seed 0 passed as `rng=` (#193), figaroh-plus `2e40f5d` (figaroh-plus#326),
+figaroh-examples `a0ee3da` plus #193; `figaroh-dev`, macOS arm64. Run next to
+other jobs with one thread each, so the times are only indicative.
 
 | | |
 |---|---|
 | Base parameters | 61 |
-| Final condition number, 2 segments | **114** |
+| Final condition number, 2 segments | **104** |
 | Recorded TX40 data, for comparison | 967 (58 base parameters) |
-| Segment 1 | attempt 1 restoration failed (133 s); attempt 2 feasible at the iteration limit, objective 259 (148 s) |
-| Segment 2 | feasible at the iteration limit, objective 114 (514 s) |
-| Total | 803 s |
+| Segment 1 | attempt 1 feasible at the iteration limit, objective 126 (246 s) |
+| Segment 2 | attempt 1 feasible at the iteration limit, objective 104 (192 s) |
+| Total | 449 s |
+
+Before #193 the script seeded NumPy's global generator instead. Seed 0 then
+drew other starting points and reached 114 in 803 s, with one retry. On
+figaroh-plus 1.4 one draw ignores `rng=`, so a seed does not fix the result.
 
 `validate.py` runs it as a slow script with a 1200 s budget, so `--quick`
 and `--changed` skip it by default.

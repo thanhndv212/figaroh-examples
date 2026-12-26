@@ -223,8 +223,10 @@ tasks:
       max_iterations: 100
       # A segment that ends infeasible is solved again from a new random
       # initial guess. Which starts succeed depends on the numerical stack
-      # (#60); one retry made seeds 0-5 pass on both tested stacks.
-      segment_attempts: 2
+      # (#60) and on the seed: about one attempt in three ends infeasible
+      # (13 of 37, #193), so allow three retries. A run stops retrying at the
+      # first success.
+      segment_attempts: 4
 
     trajectory:
       waypoints: 7       # number of waypoints

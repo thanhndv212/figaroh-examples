@@ -424,8 +424,9 @@ class TX40OptimalTrajectory(BaseOptimalTrajectory):
         robot,
         active_joints,
         config_file: str = "config/staubli_tx40_unified_config.yaml",
+        rng=None,
     ) -> None:
-        super().__init__(robot, active_joints, config_file)
+        super().__init__(robot, active_joints, config_file, rng=rng)
         ps = self.identif_config
         ps["active_joints"] = list(active_joints)
         ps["act_Jid"] = [self.model.getJointId(j) for j in active_joints]
@@ -457,7 +458,7 @@ class TX40OptimalTrajectory(BaseOptimalTrajectory):
         the identification's relative QR tolerance."""
         n_wps, freq = 100, 100
         CB = CubicSpline(self.robot, n_wps, self.active_joints)
-        WP = WaypointsGeneration(self.robot, n_wps, self.active_joints)
+        WP = WaypointsGeneration(self.robot, n_wps, self.active_joints, rng=self.rng)
         WP.gen_rand_pool(self.soft_lim_pool)
         wps, vel_wps, acc_wps = WP.gen_rand_wp()
         tps = np.matrix([0.5 * i for i in range(n_wps)]).transpose()

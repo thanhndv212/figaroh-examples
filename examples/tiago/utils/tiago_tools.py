@@ -437,9 +437,10 @@ class OptimalTrajectoryIPOPT(BaseOptimalTrajectory):
         robot: Any,
         active_joints: List[str],
         config_file: str = "config/tiago_unified_config.yaml",
+        rng: Any = None,
     ) -> None:
         """Initialize the TIAGo optimal trajectory generator."""
-        super().__init__(robot, active_joints, config_file)
+        super().__init__(robot, active_joints, config_file, rng=rng)
         self.logger.info("TIAGo OptimalTrajectoryIPOPT initialized")
 
     def create_ipopt_problem(
