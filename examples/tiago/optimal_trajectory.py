@@ -15,7 +15,6 @@ project_root = Path(__file__).parents[2]
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-import numpy as np  # noqa: E402
 import yaml  # noqa: E402
 from matplotlib import pyplot as plt  # noqa: E402
 from figaroh.tools.robot import load_robot  # noqa: E402
@@ -122,8 +121,12 @@ def main() -> dict:
         # Build simplified collision model
         robot = build_tiago_simplified(robot)
 
-        # Create trajectory optimizer
-        opt_traj = OptimalTrajectoryIPOPT(robot, active_joints, str(config_path))
+        # Create trajectory optimizer (seeded: base indices and waypoints are
+        # sampled randomly)
+        print(f"Random seed: {args.seed}")
+        opt_traj = OptimalTrajectoryIPOPT(
+            robot, active_joints, str(config_path), rng=args.seed
+        )
 
         ps = opt_traj.identif_config
 
@@ -134,8 +137,6 @@ def main() -> dict:
         ps["act_idxq"] = [J.idx_q for J in ps["act_J"]]
         ps["act_idxv"] = [J.idx_v for J in ps["act_J"]]
 
-        # Initialize (seeded: base indices and waypoints are sampled randomly)
-        np.random.seed(args.seed)
         opt_traj.initialize()
 
         # Run trajectory optimization; a segment is kept only if it is feasible

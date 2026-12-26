@@ -18,7 +18,6 @@ from __future__ import annotations
 import argparse
 import logging
 import sys
-import numpy as np
 import yaml
 from pathlib import Path
 
@@ -94,11 +93,14 @@ def main(args: argparse.Namespace) -> None:
             ur10.model.lowerPositionLimit[idx] = box["lower"]
             ur10.model.upperPositionLimit[idx] = box["upper"]
 
-        # Create optimal trajectory object
+        # Create optimal trajectory object (seeded: base indices and waypoints
+        # are sampled randomly)
+        print(f"Random seed: {args.seed}")
         ur10_traj = OptimalTrajectoryIPOPT(
             robot=ur10,
             active_joints=active_joints,
             config_file=args.config,
+            rng=args.seed,
         )
         ps = ur10_traj.identif_config
 
@@ -109,8 +111,6 @@ def main(args: argparse.Namespace) -> None:
         ps["act_idxq"] = [J.idx_q for J in ps["act_J"]]
         ps["act_idxv"] = [J.idx_v for J in ps["act_J"]]
 
-        # Initialize (seeded: base indices and waypoints are sampled randomly)
-        np.random.seed(args.seed)
         ur10_traj.initialize()
 
         # Generate optimal trajectory; a segment is kept only if it is feasible

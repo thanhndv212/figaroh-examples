@@ -90,10 +90,9 @@ def main(args: argparse.Namespace) -> None:
         cfg = yaml.safe_load(f)
     active_joints = cfg["robot"]["properties"]["joints"]["active_joints"]
 
-    traj = TX40OptimalTrajectory(robot, active_joints, args.config)
-
     # Seeded: base indices and waypoints are sampled randomly
-    np.random.seed(args.seed)
+    print(f"Random seed: {args.seed}")
+    traj = TX40OptimalTrajectory(robot, active_joints, args.config, rng=args.seed)
     traj.initialize()
 
     results = traj.solve(stack_reps=args.segments)
