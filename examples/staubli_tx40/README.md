@@ -92,12 +92,12 @@ selection bug the study found (fixed for this robot by
 ## Excitation trajectory (`optimal_trajectory.py`)
 
 ```bash
-python optimal_trajectory.py        # 2 segments, seed 0, about 13 min
+python optimal_trajectory.py        # 2 segments, seed 0, 8 to 13 min
 ```
 
 Designs a condition-number-optimal excitation for the identification model,
 coupled-wrist columns included, with core's IPOPT generator. Seed 0 gives a
-base-regressor condition number of **114** over 61 base parameters, against 967
+base-regressor condition number of **104** over 61 base parameters, against 967
 for the recorded data. **Simulated design only**: not run on a TX40, and the
 URDF has no floor or cell, so check it against the installation first.
 `TX40OptimalTrajectory` picks base columns with a relative QR tolerance;
