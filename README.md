@@ -36,6 +36,7 @@ unreleased core changes; to use a released core, check out the matching tag.
 
 | Examples tag | figaroh (PyPI) | Validated pair |
 |---|---|---|
+| `v1.6.0` | `>=1.6,<1.7` | core `v1.6.0` + examples `v1.6.0` (evidence on core `0b9e306`, the library of `v1.6.0` apart from its version string, + examples `a91a6e3`, figaroh-plus#355) |
 | `v1.5.0` | `>=1.5,<1.6` | core `v1.5.0` + examples `v1.5.0` (evidence on core `c875186`, the library of `v1.5.0` apart from its version string, + examples `fc98697`, figaroh-plus#329) |
 | `v1.4.0` | `>=1.4,<1.5` | core `v1.4.0` + examples `v1.4.0` (evidence on core `e9b3fbd`, the library of `v1.4.0` apart from its version string, + examples `8729926`, figaroh-plus#317; one accepted timeout, `tiago/optimal_trajectory.py` at the 600 s cap, passes uncapped) |
 | `v1.3.2` | `>=1.3,<1.4` | core `v1.3.2` + examples `v1.3.2` (evidence on core `1829e1b` + examples `ff617a0`, figaroh-plus#307; one accepted timeout, `tiago/optimal_trajectory.py` at the 600 s cap, passes uncapped) |
