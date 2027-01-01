@@ -119,15 +119,15 @@ frozen protocol: one left-arm training run, two right-arm runs held out
 (validation, confirmation).
 
 ```bash
-python mocap_heldout.py            # k-fold selection and right-arm runs (~75 min)
+python mocap_heldout.py            # k-fold selection and right-arm runs (~10 min)
 python mocap_truth.py              # simulated fixture (~40 min)
 python mocap_table_comparison.py   # against the table-contact study
 python mocap_reference_run.py      # fit, report, archive under results/runs/
 ```
 
 The k-fold plan selects `full map` (`config/talos_mocap_config.yaml`):
-5.4 mm within the session against 8.1 mm for the frames-only baseline. It
-learns nothing about the torso (C2 neutral on the right arm) and disagrees
+1.3 mm within the session against 8.1 mm for the frames-only baseline. It
+learns little about the torso (C2 neutral on the right arm) and disagrees
 with the table-contact fit. Design, results and limits in
 [docs/development/talos-mocap.md](../../docs/development/talos-mocap.md).
 

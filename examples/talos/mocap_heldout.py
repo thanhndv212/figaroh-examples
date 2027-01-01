@@ -299,9 +299,9 @@ def fit_model(label: str, data_file=None, rows=None) -> TalosMocapCalibration:
 def warm_started(label: str, frames: dict) -> TalosMocapCalibration:
     """Post-hoc diagnostic, never used for selection: ``label`` fitted on the
     whole training run from ``frames`` (the baseline's fitted ``B`` and ``T``)
-    instead of core's closed-form frame guess. On the real run the structural
-    fits converge to a wrong basin from that guess (docs/development/
-    talos-mocap.md, section 5)."""
+    instead of core's closed-form frame guess. Both starts must reach the same
+    fit; they did not before core #368 (docs/development/talos-mocap.md,
+    section 5.1)."""
     level, frames_only, estimation = MODELS[label]
     calib = TalosMocapCalibration(robot(), CONFIG, MOCAP / TRAINING)
     cfg = calib.calib_config
