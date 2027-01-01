@@ -21,6 +21,7 @@ Steps and what each writes into the run directory
 3. **Gauge and corrections**: estimated frames and fitted parameters with
    standard errors: ``corrections.json``.
 4. **Verdict and archive**: ``verdict.json`` (solver status, scoped checks),
+   ``result.json`` (the complete typed result; ``figaroh.results.read_result()``),
    ``provenance.json``, ``reproduction.json``; the archive audit must find
    nothing missing.
 
@@ -47,6 +48,7 @@ from examples.run_record import (  # noqa: E402
     audit,
     describe_file,
     missing,
+    result_file_problems,
     write_reproduction_record,
 )
 from examples.ur10 import hand_eye_heldout as heh  # noqa: E402
@@ -115,12 +117,11 @@ def heldout_report(calib) -> dict:
     }
 
 
-def corrections_report(calib) -> dict:
-    """Gauge and fitted parameters with their standard errors."""
+def corrections_report(calib, result) -> dict:
+    """Gauge, and the fitted parameters of ``result`` with standard errors."""
     cfg = calib.calib_config
     names = list(cfg["param_name"])
     frames = [n for n in names if heh.is_frame(n)]
-    std = calib.std_dev if calib.std_dev is not None else [0.0] * len(names)
     return {
         "calibration_level": cfg["calib_model"],
         "estimation": cfg.get("estimation"),
@@ -134,8 +135,9 @@ def corrections_report(calib) -> dict:
             ),
         },
         "parameters": {
-            n: {"value": float(v), "std": float(s)}
-            for n, v, s in zip(names, calib.LM_result.x, std)
+            p.name: {"value": p.estimate, "std": p.std, "unit": p.unit}
+            for p in result.parameters
+            if p.state == "estimated"
         },
         "solver": {
             "success": bool(calib.LM_result.success),
@@ -169,7 +171,8 @@ def run(args) -> int:
     run_dir = compute_run_dir(calib, root=args.root)
 
     heldout = heldout_report(calib)
-    corrections = corrections_report(calib)
+    result = calib.estimation_result()
+    corrections = corrections_report(calib, result)
     for name, data in (("heldout.json", heldout), ("corrections.json", corrections)):
         (run_dir / name).write_text(json.dumps(data, indent=2))
     _print_heldout(heldout)
@@ -216,6 +219,7 @@ def run(args) -> int:
         failures.append(f"verdict {verdict.status}")
     if missing(checks):
         failures.append(f"archive incomplete: {missing(checks)}")
+    failures += result_file_problems(run_dir, result)
     if failures:
         print("\nREFERENCE RUN FAILED: " + "; ".join(failures))
         return 1

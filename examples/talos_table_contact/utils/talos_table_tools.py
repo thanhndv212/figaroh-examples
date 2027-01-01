@@ -342,6 +342,31 @@ class TalosTableContactCalibration(BaseCalibration):
         """Every plane and contact parameter name of this calibrator."""
         return _plane_param_names(self.n_sessions) + list(CONTACT_TPL)
 
+    def result_parameters(self) -> dict:
+        """Meaning and unit of the plane and contact parameters, for
+        ``estimation_result()`` and ``result.json``."""
+        motions = {
+            "z": ("m", "shift along z"),
+            "phix": ("rad", "rotation about x"),
+            "thetay": ("rad", "rotation about y"),
+        }
+        out = {}
+        for name in self._tail_names():
+            part, motion = name.split("_")[:2]
+            unit, text = motions[motion]
+            if part == "plane":
+                text = f"Table of session {name.rsplit('_s', 1)[1]}: {text}"
+                text += " of the nominal table pose, in the table frame."
+                other = "contact_z"
+            else:
+                text = f"Contact point: {text} of the nominal offset from the tool"
+                text += " frame, in the contact frame."
+                other = "plane_z"
+            if motion == "z":
+                text += f" Collinear with {other}: only their sum is observable."
+            out[name] = {"kind": f"table_{part}", "unit": unit, "description": text}
+        return out
+
     def nuisance_param_names(self) -> List[str]:
         """Plane (per session) and contact parameters, gauge fixed.
 

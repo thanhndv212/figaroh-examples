@@ -23,6 +23,7 @@ from examples.run_record import (
     audit,
     describe_file,
     missing,
+    result_file_problems,
     write_reproduction_record,
 )
 
@@ -83,6 +84,46 @@ def test_record_completes_the_checklist(tmp_path, monkeypatch):
     assert record["missing"] == []
     saved = json.loads((tmp_path / "run" / "reproduction.json").read_text())
     assert saved["invocation"]["argv"] == ["calibration.py", "--no-plot"]
+
+
+def test_result_file_must_exist_and_match_the_run(tmp_path):
+    from figaroh.results import (
+        EstimationResult,
+        Method,
+        ModelIdentity,
+        ParameterEstimate,
+        RunIdentity,
+        write_result,
+    )
+
+    def result(value):
+        x = ParameterEstimate(
+            name="x",
+            kind="custom",
+            description="A length.",
+            unit="m",
+            state="estimated",
+            nominal=0.0,
+            estimate=value,
+            std=0.1,
+        )
+        return EstimationResult(
+            task="calibration",
+            status="ok",
+            method=Method("structural", "fit"),
+            model=ModelIdentity("robot", "0" * 64),
+            run=RunIdentity("r", "2027-01-01T00:00:00Z", "2027-01-01T00:00:01Z", "1.7"),
+            parameters=(x,),
+            covariance_reason="not computed",
+        )
+
+    (problem,) = result_file_problems(tmp_path, result(1.0))
+    assert problem.startswith("result.json: ")
+    write_result(result(1.0), tmp_path / "result.json")
+    assert result_file_problems(tmp_path, result(1.0)) == []
+    assert result_file_problems(tmp_path, result(2.0)) == [
+        "result.json: parameters differs from the run's result"
+    ]
 
 
 def test_changed_or_absent_files_are_incomplete(tmp_path, monkeypatch):

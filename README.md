@@ -113,6 +113,7 @@ the identification reference workflow:
 | File | Contents |
 |---|---|
 | `identified.urdf` | The identified link inertials written onto `nominal_lumped.urdf` (the nominal model with fixed-attached links merged), both archived |
+| `result.json` | The typed result: every parameter with its unit, nominal value, estimate and standard deviation (or why there is none). Read it with `figaroh.results.read_result()`; needs FIGAROH 1.7 |
 | `parameters.csv` | Identified parameters |
 | `reference.json`, `export_check.json` | Per-joint training and held-out RMSE, per-link feasibility, input checksums; the export parity check |
 | `verdict.json`, `stages.json` | Verification scope and status of each stage |
