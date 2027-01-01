@@ -3,7 +3,7 @@
   {
    "kind": "identification",
    "n_base": 23,
-   "tau_rmse": 0.008223589
+   "tau_rmse": 0.008197441
   }
  ],
  "staubli_tx40/identification.py": [
