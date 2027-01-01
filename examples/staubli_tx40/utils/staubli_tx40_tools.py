@@ -46,10 +46,7 @@ from figaroh.tools.regressor import (
     get_index_eliminate,
 )
 from figaroh.utils.cubic_spline import CubicSpline, WaypointsGeneration
-from figaroh.utils.error_handling import (
-    validate_input_data,
-    DataProcessingError,
-)
+from figaroh.utils.error_handling import DataProcessingError
 
 from examples.candidate_postures import SampledOptimalCalibration
 
@@ -138,7 +135,6 @@ class TX40Identification(BaseIdentification):
             },
         }
 
-    @validate_input_data
     def load_trajectory_data(  # type: ignore[override]
         self, data_source: str = None
     ) -> dict:
