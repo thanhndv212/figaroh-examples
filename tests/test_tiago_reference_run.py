@@ -152,12 +152,12 @@ def test_refuses_inputs_outside_the_frozen_protocol():
 def test_failed_fit_writes_no_export(tmp_path, monkeypatch, capsys):
     """A fit whose solver fails is refused by the core (figaroh-plus#182):
     no URDF or PAL file, an ``export`` stage recorded failed, exit 1 (#124)."""
-    import figaroh.calibration.base_calibration as bc
+    from figaroh.calibration import estimation
 
     sys.path.insert(0, str(ROOT))
     from examples.tiago import reference_run as rr
 
-    real = bc.least_squares
+    real = estimation.least_squares
 
     def not_converged(*args, **kwargs):
         result = real(*args, **kwargs)
@@ -165,7 +165,7 @@ def test_failed_fit_writes_no_export(tmp_path, monkeypatch, capsys):
         result.message = "forced non-convergence"
         return result
 
-    monkeypatch.setattr(bc, "least_squares", not_converged)
+    monkeypatch.setattr(estimation, "least_squares", not_converged)
     monkeypatch.setenv("MPLBACKEND", "Agg")
     monkeypatch.chdir(TIAGO)
     code = rr.main(["--root", str(tmp_path)])
