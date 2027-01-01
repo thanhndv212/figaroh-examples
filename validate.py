@@ -72,6 +72,7 @@ EXAMPLE_SCRIPTS = {
         ("identification.py", 120, False, ["--verify", "--html-report"]),
         ("identification_reference.py", 120, False, ["--case", "all"]),
         ("hand_eye_reference_run.py", 300, False, ["--no-plot"]),
+        ("script_api.py", 120, False),
         ("optimal_config.py", 600, True),
         ("optimal_trajectory.py", 600, True),
     ],

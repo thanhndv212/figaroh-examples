@@ -332,6 +332,9 @@ python identification.py --wls
 # (archiving — config snapshot, provenance record, HTML report — is on by default)
 python identification.py --no-archive
 
+# ── Both tasks from arrays, without a subclass (core 1.7) ────────
+python script_api.py
+
 # ── Optimal configuration generation ─────────────────────────────
 python optimal_config.py -n 20
 
