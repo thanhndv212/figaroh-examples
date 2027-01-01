@@ -251,7 +251,6 @@ always_paths:
 # Cross-robot test files: when one itself changes, run everything.
 cross_robot:
   - tests/test_contract_adapters.py
-  - tests/test_error_handling.py
   - tests/test_export_report.py
   - tests/test_golden_outputs.py
   - tests/test_robot_geometry.py
