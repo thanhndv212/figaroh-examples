@@ -45,7 +45,8 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 
 CERT_TOL = 1e-7  # |s*| below this is not a phase-I certificate either way
-SPIKE_REL = Path("docs/development/spikes/log_cholesky_feasibility.py")
+# Unchanged copy of core's former docs/development/spikes/log_cholesky_feasibility.py
+SPIKE_PATH = Path(__file__).with_name("log_cholesky_comparator.py")
 LOGCHOL = {
     # D5 revised budget (figaroh-plus#30); the no-go there is about termination
     "max_nfev": 2000,
@@ -64,8 +65,8 @@ def core_root(pcmp) -> Path:
 
 
 def load_spike(pcmp):
-    """Import the core log-Cholesky spike unchanged; only its CONFIG is set here."""
-    path = core_root(pcmp) / SPIKE_REL
+    """Import the log-Cholesky comparator unchanged; only its CONFIG is set here."""
+    path = SPIKE_PATH
     spec = importlib.util.spec_from_file_location("figaroh_logchol_spike", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

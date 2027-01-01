@@ -33,15 +33,15 @@ The exact runner, results and audit are at tag
 [`evidence/12-log-cholesky-2026-10-02`](https://github.com/thanhndv212/figaroh-examples/tree/evidence/12-log-cholesky-2026-10-02)
 (`fe2cbec`): `benchmarks/log_cholesky_datasets.py`, `benchmarks/results/` (UR10,
 TX40, TIAGo × Pinocchio 3.7/4.1), `benchmarks/README.md` and
-`benchmarks/validation-2026-10-02.md`. Use the core spike
-`docs/development/spikes/log_cholesky_feasibility.py` from PR #31 (unchanged
-since `b134888`, so the recorded `spike_sha256` still matches). In `figaroh-dev`,
-from that tag's checkout:
+`benchmarks/validation-2026-10-02.md`. Use
+`examples/log_cholesky_comparator.py` from `main`, an unchanged copy of the core
+script of PR #31 (so the recorded `spike_sha256` still matches). In `figaroh-dev`,
+from that tag's checkout, with `main` checked out in `../figaroh-examples-main`:
 
 ```bash
 PYTHONPATH="$PWD:$PWD/../figaroh/src" OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 \
   python benchmarks/log_cholesky_datasets.py --robot ur10 \
-  --spike-path ../figaroh/docs/development/spikes/log_cholesky_feasibility.py \
+  --spike-path ../figaroh-examples-main/examples/log_cholesky_comparator.py \
   --output /tmp/ur10-comparison.json
 ```
 
