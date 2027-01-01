@@ -6,11 +6,6 @@ plus abs 1e-3, the golden stores 3 decimals). The config's estimation method
 is the model the k-fold plan selected, never one chosen on the confirmation
 run.
 
-The k-fold scores of ``full map_cv`` are not recomputed: on fold 4 its
-preliminary free fit and its 25 inner fits run against their evaluation
-caps (hours). Its golden score and the selection come from the full script;
-every other number, its whole-run fit included, is recomputed here.
-
 Regenerate the golden from examples/talos with::
 
     python mocap_heldout.py --json ../../tests/golden/talos_mocap.json
@@ -48,28 +43,15 @@ def test_config_method_is_the_kfold_selection():
     assert params["estimation"]["method"] == est["method"]
 
 
-#: recomputed in the k-fold plan (see the module docstring)
-KFOLD_RECOMPUTED = [m for m in mh.MODELS if m != "full map_cv"]
-
-
 @pytest.fixture(scope="module")
 def got():
-    kfold = mh.run_kfold(KFOLD_RECOMPUTED)
-    _, scores = mh.select_model(kfold)
-    g = GOLDEN["models"]["full map_cv"]
-    kfold["full map_cv"] = {
-        mh.KFOLD_METRIC: g["kfold_" + mh.KFOLD_METRIC],
-        "fold_train_rmse_mm": [g["kfold_train_mean_mm"]],
-    }
-    scores["full map_cv"] = GOLDEN["selection_scores"]["full map_cv"]
-    best = min(scores, key=scores.get)  # harness.select's rule
-    return mh.snapshot(kfold, mh.run(), selection=(best, scores))
+    return mh.snapshot(mh.run_kfold(), mh.run())
 
 
 @pytest.mark.slow
 def test_selection_matches_the_golden(got):
     assert got["selected"] == GOLDEN["selected"]
-    for m in KFOLD_RECOMPUTED:
+    for m in mh.MODELS:
         assert got["selection_scores"][m] == pytest.approx(
             GOLDEN["selection_scores"][m], **APPROX), m
 
@@ -81,8 +63,6 @@ def test_matches_golden(got, model):
     assert r["n_params"] == g["n_params"]
     assert r["n_joint_params"] == g["n_joint_params"]
     for k, v in g.items():
-        if model == "full map_cv" and k.startswith("kfold_"):
-            continue  # from the golden itself
         if isinstance(v, float):
             assert r[k] == pytest.approx(v, **APPROX), k
     for name, gs in g["sets"].items():
@@ -99,13 +79,14 @@ def test_matches_golden(got, model):
 
 
 @pytest.mark.slow
-def test_structural_fits_recover_from_the_baseline_frames():
-    """Post hoc: the frozen structural fits end above the frames-only fit in
-    training (a wrong basin from core's closed-form frame guess); started from
-    the baseline's fitted frames they fall below it."""
+def test_structural_fits_match_those_from_the_baseline_frames():
+    """Started from core's closed-form frame guess or from the baseline's fitted
+    frames, the structural fits are the same. Before core #368 the guess led
+    them to a wrong basin, above the frames-only fit in training."""
     g = GOLDEN["models"]
     frames = mh.fitted_params(mh.fit_model(mh.BASELINE))
     for label in ("joint_offset", "full_params"):
-        assert g[label]["train_pos_rmse_mm"] > g[mh.BASELINE]["train_pos_rmse_mm"]
+        golden = g[label]["train_pos_rmse_mm"]
+        assert golden < g[mh.BASELINE]["train_pos_rmse_mm"] / 2, label
         e = mh.training_errors(mh.warm_started(label, frames))
-        assert e["pos_rmse_mm"] < g[mh.BASELINE]["train_pos_rmse_mm"] / 2, label
+        assert e["pos_rmse_mm"] == pytest.approx(golden, rel=1e-3, abs=2e-3), label
