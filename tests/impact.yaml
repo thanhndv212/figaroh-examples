@@ -193,6 +193,7 @@ shared:
   physical_comparison:
     paths:
       - examples/physical_comparison.py
+      - examples/log_cholesky_comparator.py
       - examples/compare_physical_real.py
     robots: [tiago, ur10]
     tests: [tests/test_physical_comparison_extended.py]
