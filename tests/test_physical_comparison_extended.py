@@ -64,23 +64,33 @@ def test_joint_extra_equals_full_least_squares():
     )
 
 
-def test_methods_objectives_and_separate_fields():
-    spike, _ = pc.load_spike(pcmp)
+@pytest.mark.parametrize("mode", ["frozen", "joint"])
+def test_methods_objectives_and_separate_fields(mode):
     spec = synthetic_spec(np.random.default_rng(1))
-    for mode in ("frozen", "joint"):
-        b, methods = pc.run_methods(spec, mode, pcmp, spike, "cvxopt")
-        direct = methods["direct_effort_fit"]
-        assert direct["convergence"]["converged"]
-        assert direct["objective"]["relative_excess_vs_direct"] == 0.0
-        for start, lc in methods["log_cholesky"].items():
-            # never fewer fields: convergence and feasibility are separate
-            assert "converged" in lc["convergence"]
-            if lc["candidate"]:
-                assert "all_links_ok" in lc["feasibility"]
-                # convex optimum: no feasible candidate can be below it
-                assert lc["objective"]["relative_excess_vs_direct"] > -1e-6
-        assert "train" in direct and "heldout" in direct
-        json.dumps(methods, allow_nan=False)
+    _, methods = pc.run_methods(spec, mode, pcmp, None, "cvxopt", logchol=False)
+    direct = methods["direct_effort_fit"]
+    assert direct["convergence"]["converged"]
+    assert direct["objective"]["relative_excess_vs_direct"] == 0.0
+    assert "train" in direct and "heldout" in direct
+    json.dumps(methods, allow_nan=False)
+
+
+@pytest.mark.parametrize("mode", ["frozen", "joint"])
+def test_log_cholesky_is_not_below_the_convex_optimum(mode):
+    try:
+        spike, _ = pc.load_spike(pcmp)
+    except FileNotFoundError as e:
+        pytest.skip(str(e))
+    spec = synthetic_spec(np.random.default_rng(1))
+    _, methods = pc.run_methods(spec, mode, pcmp, spike, "cvxopt")
+    for lc in methods["log_cholesky"].values():
+        # never fewer fields: convergence and feasibility are separate
+        assert "converged" in lc["convergence"]
+        if lc["candidate"]:
+            assert "all_links_ok" in lc["feasibility"]
+            # convex optimum: no feasible candidate can be below it
+            assert lc["objective"]["relative_excess_vs_direct"] > -1e-6
+    json.dumps(methods, allow_nan=False)
 
 
 def test_cross_check_and_retry_with_second_solver():

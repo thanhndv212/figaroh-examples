@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import os
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -46,6 +47,9 @@ import numpy as np
 
 CERT_TOL = 1e-7  # |s*| below this is not a phase-I certificate either way
 SPIKE_REL = Path("docs/development/spikes/log_cholesky_feasibility.py")
+# Core no longer ships the spike (figaroh-plus#364); this commit still has it.
+SPIKE_COMMIT = "b5d9b93"
+SPIKE_ENV = "FIGAROH_LOG_CHOLESKY_SPIKE"
 LOGCHOL = {
     # D5 revised budget (figaroh-plus#30); the no-go there is about termination
     "max_nfev": 2000,
@@ -64,8 +68,18 @@ def core_root(pcmp) -> Path:
 
 
 def load_spike(pcmp):
-    """Import the core log-Cholesky spike unchanged; only its CONFIG is set here."""
-    path = core_root(pcmp) / SPIKE_REL
+    """Import the core log-Cholesky spike unchanged; only its CONFIG is set here.
+
+    The file is ``$FIGAROH_LOG_CHOLESKY_SPIKE``, or the one in the core checkout.
+    """
+    core = core_root(pcmp)
+    path = Path(os.environ.get(SPIKE_ENV) or core / SPIKE_REL)
+    if not path.is_file():
+        raise FileNotFoundError(
+            f"{path} not found: core no longer ships this script. Get it from its "
+            f"history with 'git -C {core} show {SPIKE_COMMIT}:{SPIKE_REL} > "
+            f"spike.py' and set {SPIKE_ENV} to that file."
+        )
     spec = importlib.util.spec_from_file_location("figaroh_logchol_spike", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
