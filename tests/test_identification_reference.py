@@ -12,11 +12,14 @@ import os
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pinocchio as pin
 import pytest
 import yaml
+
+from figaroh.results import InvalidResultError, read_result
 
 ROOT = Path(__file__).resolve().parents[1]
 UR10 = ROOT / "examples" / "ur10"
@@ -109,6 +112,27 @@ def test_ur10_acceptance_profile_is_the_protocol_noise_floor():
         assert spec["threshold"] == pytest.approx(1.25 * value + 0.01, abs=1e-6)
 
 
+def test_link_p10_refuses_a_result_without_estimates():
+    result = SimpleNamespace(valid=False, status="rejected", status_reason="infeasible")
+    with pytest.raises(ValueError, match="rejected result: infeasible"):
+        ref.link_p10(result, ["j"])
+
+
+def test_link_p10_has_the_order_of_pinocchio():
+    inertia = pin.Inertia.Random()
+    p10 = inertia.toDynamicParameters()
+    m, lever = inertia.mass, inertia.lever
+    c = m * lever
+    about_origin = inertia.inertia - m * pin.skew(lever) @ pin.skew(lever)
+    values = {"m_j": m, "mx_j": c[0], "my_j": c[1], "mz_j": c[2]}
+    for key, (a, b) in ref._INERTIA_KEYS.items():
+        values[f"I{key[1:]}_j"] = about_origin[a, b]
+    result = SimpleNamespace(
+        valid=True, parameter=lambda name: SimpleNamespace(estimate=values[name])
+    )
+    assert np.allclose(ref.link_p10(result, ["j"])["j"], p10, atol=1e-12)
+
+
 def test_overlays_only_choose_the_stage():
     for path, stage in (
         (UR10 / "config/ur10_truth_reference.yaml", "physical_fit"),
@@ -137,6 +161,11 @@ def test_ur10_truth_case_passes(ur10_truth):
     assert report["claim"] == "offline logs; no hardware deployment"
     assert report["physical"]["solver_status"] == "optimal"
     assert report["physical"]["status"] == "accepted"
+    result = read_result(path / "result.json")
+    links = report["physical"]["links"]
+    assert {j: result.parameter(f"m_{j}").estimate for j in links} == {
+        j: v["mass"] for j, v in links.items()
+    }
     assert report["training_disjoint_from_heldout"]
     assert all(v["ok"] for v in report["physical"]["links"].values())
     assert max(report["heldout_vs_truth_rmse"].values()) <= 0.1
@@ -219,6 +248,10 @@ def test_tiago_reject_case_exports_nothing(tiago_reject):
     verdict = _load(path, "verdict.json")
     assert verdict["selected_stage"] == "none"
     assert verdict["status"] != "pass"
+    with pytest.raises(InvalidResultError):
+        read_result(path / "result.json")
+    result = read_result(path / "result.json", allow_invalid=True)
+    assert result.status == "rejected" and "infeasible" in result.status_reason
     export = _load(path, "export_check.json")
     assert export["exported"] is False and "rejected" in export["error"]
     report = _load(path, "reference.json")

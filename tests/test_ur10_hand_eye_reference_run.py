@@ -27,6 +27,7 @@ ARTIFACTS = [
     "heldout.json",
     "corrections.json",
     "parameters.csv",
+    "result.json",
     "config.snapshot.yaml",
 ]
 
@@ -86,6 +87,22 @@ def test_fit_uses_the_config_and_heldout_matches_golden(run_dir):
         assert row["rmse_rot_deg"] == pytest.approx(
             gold[model]["rmse_rot_deg"], abs=2e-3
         )
+
+
+@pytest.mark.slow
+def test_corrections_are_those_of_the_result_file(run_dir):
+    from figaroh.results import read_result
+
+    path, _ = run_dir
+    result = read_result(path / "result.json")
+    written = json.loads((path / "corrections.json").read_text())["parameters"]
+    fitted = [p for p in result.parameters if p.state == "estimated"]
+    assert written == {
+        p.name: {"value": p.estimate, "std": p.std, "unit": p.unit} for p in fitted
+    }
+    assert written["base_px"]["unit"] == "m" and written["base_px"]["std"] > 0
+    assert written["base_phix"]["unit"] == "rad"
+    assert {f.role for f in result.frames} == {"base", "tool"}
 
 
 def test_refuses_inputs_outside_the_frozen_protocol():

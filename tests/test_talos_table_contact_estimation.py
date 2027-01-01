@@ -240,3 +240,11 @@ def test_table_contact_baseline(robot):
     assert all(np.isfinite(v) for v in m.values())
     # a full Delta X fit cannot do worse on the training postures
     assert m["z_rmse_mm"] > 1.0
+
+
+def test_every_plane_and_contact_parameter_has_a_unit(robot):
+    calib = _build_chain(robot, LEFT_CONFIG, DATA_DIR / "left_train.csv")
+    described = calib.result_parameters()
+    assert set(described) == set(calib._tail_names())
+    for name, entry in described.items():
+        assert entry["unit"] == ("m" if "_z" in name else "rad"), name

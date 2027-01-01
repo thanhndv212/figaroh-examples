@@ -113,16 +113,17 @@ carries its whole Pinocchio body inertia and the fixed-attached links have no
 inertial. Pinocchio builds the same dynamics from it (difference below 1e-9,
 checked at generation). `export_urdf` then writes the fitted inertials into
 that file. The parity check compares the reloaded `identified.urdf` with the
-nominal model whose body inertias are set directly from the selected
-estimate (`reference_model`), by RNEA over 200 seeded random states. Hey5
+nominal model whose body inertias are set directly from the run's typed
+result (`estimation_result()`, `reference_model`), by RNEA over 200 seeded random states. Hey5
 finger bodies count as identified and get their inertials written, which is
 harmless.
 
 ## Run directory
 
 Besides the standard archive (`provenance.json`, `config.snapshot.yaml`,
-`stages.json`, `verdict.json`, `parameters.csv`, `report.html`,
-`reproduction.json`):
+`stages.json`, `verdict.json`, `result.json`, `parameters.csv`, `report.html`,
+`reproduction.json`; the case fails when `result.json` is missing or differs
+from the run's result, and a rejected case has no estimates in it):
 
 | File | Content |
 |---|---|

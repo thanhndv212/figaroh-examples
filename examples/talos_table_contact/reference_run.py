@@ -59,6 +59,7 @@ from examples.run_record import (  # noqa: E402
     audit,
     describe_file,
     missing,
+    result_file_problems,
     write_reproduction_record,
 )
 from examples.verification import add_verification_args, run_verification  # noqa: E402
@@ -264,6 +265,8 @@ def run_chain(side, robot, args) -> int:
         failures.append(f"{side}: verdict {verdict.status}")
     if missing(checks):
         failures.append(f"{side}: archive incomplete: {missing(checks)}")
+    problems = result_file_problems(run_dir, calib.estimation_result())
+    failures += [f"{side}: {p}" for p in problems]
     if failures:
         print("\nREFERENCE RUN FAILED: " + "; ".join(failures))
         return 1

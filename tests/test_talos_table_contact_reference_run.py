@@ -28,6 +28,7 @@ ARTIFACTS = [
     "heldout.json",
     "corrections.json",
     "parameters.csv",
+    "result.json",
     "config.snapshot.yaml",
 ]
 MODELS = ("table+contact only", "structural", "map")
@@ -92,6 +93,29 @@ def test_corrections_state_the_gauge(runs, side):
     assert not any(n.startswith(("contact_x", "contact_y")) for n in c["parameters"])
     verdict = json.loads((paths[side] / "verdict.json").read_text())
     assert verdict["stages"]["solver"] == "pass"
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("side", SIDES)
+def test_result_file_describes_plane_and_contact(runs, side):
+    from figaroh.results import read_result
+
+    paths, _ = runs
+    result = read_result(paths[side] / "result.json")
+    written = json.loads((paths[side] / "corrections.json").read_text())["parameters"]
+    for name, unit in (
+        ("plane_z_s0", "m"),
+        ("plane_phix_s0", "rad"),
+        ("plane_thetay_s0", "rad"),
+        ("contact_z", "m"),
+        ("contact_phix", "rad"),
+        ("contact_thetay", "rad"),
+    ):
+        p = result.parameter(name)
+        assert p.unit == unit, name
+        assert p.estimate == written[name]["value"], name
+    for name in ("plane_z_s0", "contact_z"):
+        assert "only their sum is observable" in result.parameter(name).description
 
 
 @pytest.mark.slow

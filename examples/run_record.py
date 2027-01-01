@@ -251,6 +251,26 @@ def missing(checks: Dict[str, Dict[str, str]]) -> List[str]:
     return [item for item, c in checks.items() if c["status"] != "ok"]
 
 
+def result_file_problems(run_dir, result) -> List[str]:
+    """What is wrong with the run's ``result.json``; empty when nothing is.
+
+    Args:
+        run_dir: The archived run directory.
+        result: ``estimation_result()`` of the run, which the file must match.
+    """
+    from figaroh.results import ResultError, read_result
+
+    try:
+        saved = read_result(Path(run_dir) / "result.json", allow_invalid=True)
+    except (OSError, ResultError) as exc:
+        return [f"result.json: {exc}"]
+    return [
+        f"result.json: {key} differs from the run's result"
+        for key in ("status", "method", "parameters", "covariance", "frames")
+        if getattr(saved, key) != getattr(result, key)
+    ]
+
+
 def _write(run_dir: Path, record: Dict[str, Any]) -> Dict[str, Any]:
     path = run_dir / RECORD
     path.write_text(json.dumps(record, indent=2, default=str))

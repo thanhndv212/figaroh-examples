@@ -57,6 +57,7 @@ from examples.run_record import (  # noqa: E402
     audit,
     describe_file,
     missing,
+    result_file_problems,
     write_reproduction_record,
 )
 from examples.verification import (  # noqa: E402
@@ -76,6 +77,8 @@ _INERTIA_KEYS = {
     "iyz": (1, 2),
     "izz": (2, 2),
 }
+# result.json parameter prefixes in the order of pin.Inertia.toDynamicParameters()
+_P10 = ("m", "mx", "my", "mz", "Ixx", "Ixy", "Iyy", "Ixz", "Iyz", "Izz")
 
 
 # --- lumped nominal model ---------------------------------------------------
@@ -157,10 +160,25 @@ def lumped_nominal_urdf(src, dst) -> Path:
     return dst
 
 
+def link_p10(result, joints) -> dict:
+    """Ten inertial parameters per joint from an ``EstimationResult``.
+
+    Raises:
+        ValueError: the result has no estimates (failed or rejected run).
+        KeyError: a parameter of one of the ``joints`` is not in it.
+    """
+    if not result.valid:
+        raise ValueError(f"{result.status} result: {result.status_reason}")
+    return {
+        joint: np.array([result.parameter(f"{p}_{joint}").estimate for p in _P10])
+        for joint in joints
+    }
+
+
 def reference_model(nominal_urdf, link_p10: dict) -> pin.Model:
     """The nominal model with the fitted body inertias written in.
 
-    ``link_p10`` maps joint names to 10-vectors (``selected.link_p10``). This
+    ``link_p10`` maps joint names to 10-vectors (:func:`link_p10`). This
     does not go through the URDF exporter, so it is independent of it.
     """
     model = pin.buildModelFromUrdf(str(nominal_urdf))
@@ -286,8 +304,8 @@ class Case:
     heldout_extra: Callable | None = None  # (ident) -> dict
 
 
-def _export(ident, case: Case, run_dir: Path) -> dict:
-    """Export into the lumped nominal, reload, and compare with the fit."""
+def _export(ident, result, case: Case, run_dir: Path) -> dict:
+    """Export into the lumped nominal, reload, and compare with ``result``."""
     lumped = lumped_nominal_urdf(case.nominal_urdf, run_dir / "nominal_lumped.urdf")
     out = {
         "nominal_urdf": describe_file(case.nominal_urdf),
@@ -304,7 +322,7 @@ def _export(ident, case: Case, run_dir: Path) -> dict:
         return out
     joints = ident._identified_joints()
     reloaded = pin.buildModelFromUrdf(path)
-    expected = reference_model(case.nominal_urdf, ident.selected.link_p10(joints))
+    expected = reference_model(case.nominal_urdf, link_p10(result, joints))
     out.update(
         exported=True,
         identified_urdf=describe_file(path),
@@ -322,9 +340,10 @@ def run_case(case: Case, args) -> int:
     ident = case.build(args)
     ident.solve(**case.solve_kwargs)
     sel = ident.selected
+    result = ident.estimation_result()
     run_dir = compute_run_dir(ident, root=args.root)
 
-    export = _export(ident, case, run_dir)
+    export = _export(ident, result, case, run_dir)
     profile = load_acceptance_profile(str(case.profile)) if case.profile else None
     print("\nVERIFICATION")
     verdict = run_verification(ident, run_dir, case.scope, profile)
@@ -407,6 +426,7 @@ def run_case(case: Case, args) -> int:
         **extra_observed,
     }
     problems = check_expectations(observed, case.expected)
+    problems += result_file_problems(run_dir, result)
     if "revisions" in gaps:
         print(
             "\nNote: revisions item incomplete (uncommitted changes or unknown commit)."
