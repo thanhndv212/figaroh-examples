@@ -3,8 +3,8 @@
 **Draft for review — 2026-10-02.** This guide consolidates existing execution
 constraints and proposes the missing examples-specific contribution workflow.
 It does not install tracker/CI automation or authorize implementation/merges.
-Discuss it with the [core delivery plan](https://github.com/thanhndv212/figaroh-plus/blob/devel/docs/plans/identification-calibration-delivery.md)
-before adopting new rules. Core shared process is in
+Discuss new rules in an issue before adopting them; planning is described in
+[how delivery works](https://github.com/thanhndv212/figaroh-plus/blob/devel/docs/plans/README.md). Core shared process is in
 [FIGAROH CONTRIBUTING](https://github.com/thanhndv212/figaroh-plus/blob/devel/CONTRIBUTING.md).
 
 ## Scope and structure
@@ -79,8 +79,8 @@ assets without checking their redistribution terms.
    feature branch locally/remotely and its worktree after checking for local
    or unique work. Preserve main/devel/releases and unrelated older branches.
 
-These steps preserve the established review policy. New tracker states/labels
-and CI changes in the delivery plan remain proposals, not deployed automation.
+These steps preserve the established review policy. Proposed tracker
+states, labels and CI changes are not deployed automation until they are merged.
 
 ## Validation
 
