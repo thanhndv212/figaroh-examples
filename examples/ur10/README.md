@@ -335,6 +335,9 @@ python identification.py --no-archive
 # ── Both tasks from arrays, without a subclass (core 1.7) ────────
 python script_api.py
 
+# ── Only the payload, with a known simulated load (core 1.8) ─────
+python payload.py
+
 # ── Optimal configuration generation ─────────────────────────────
 python optimal_config.py -n 20
 
