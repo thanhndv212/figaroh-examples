@@ -288,7 +288,31 @@ subject to:
 
 ---
 
-### 5. Experimental: Suspension Identification & Empirical Backlash Compensation
+### 5. Wrist Force/Torque Sensor (`wrist_load.py`)
+
+Finds what is mounted on the wrist sensor and the bias of the sensor, from real
+recordings in free motion, with core's `identify_sensor_load()` (experimental).
+Then `compensate_wrench()` removes both from two other sessions:
+
+```bash
+cd examples/tiago
+python wrist_load.py
+```
+
+| Recording | Mass beyond the sensor |
+|---|---|
+| `calibration_slow` | 0.793 kg |
+| `dynamic`, same hand | 0.795 kg |
+| `calibration_weight`, with a payload | 1.267 kg |
+
+Without contact, about 0.4 N RMS or less remains per force axis. The payload is
+0.473 kg from the difference of the loads, and 0.498 kg from the force that
+remains: the bias moved by about 0.3 N between the sessions. Nobody weighed the
+hand or the payload, so this shows agreement, not accuracy.
+
+---
+
+### 6. Experimental: Suspension Identification & Empirical Backlash Compensation
 
 > **Status: research/experimental.** These two scripts are standalone —
 > neither subclasses nor modifies `BaseIdentification` — and are not part
@@ -536,6 +560,7 @@ examples/tiago/
 ├── identification.py                  # Dynamic parameter identification
 ├── optimal_config.py                  # Optimal config generation
 ├── optimal_trajectory.py              # Optimal trajectory generation
+├── wrist_load.py                      # Load and bias of the wrist F/T sensor
 ├── suspension_identification.py       # [experimental] generalized-base suspension
 ├── backlash_empirical_surface.py      # [experimental] empirical backlash surface
 ├── backlash_study.py                  # backlash surface study (#71, validation-level)
