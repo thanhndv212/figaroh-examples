@@ -90,6 +90,7 @@ EXAMPLE_SCRIPTS = {
         ("mocap_hardware.py", 300, False, ["real", "--archive", "--no-plot"]),
         ("head_camera_study.py", 300, False, ["--archive", "--no-plot"]),
         ("backlash_study.py", 300, False, ["--archive", "--no-plot"]),
+        ("wrist_load.py", 120, False),
         ("optimal_trajectory.py", 1200, True),
     ],
     "talos": [

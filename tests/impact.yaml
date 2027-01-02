@@ -88,6 +88,7 @@ robots:
       - tests/test_tiago_signal_processing.py
       - tests/test_tiago_square_motion.py
       - tests/test_tiago_square_motion_extraction.py
+      - tests/test_tiago_wrist_load.py
       - tests/test_tiago_suspension_backlash.py
       - tests/test_tiago_suspension_model.py
       - tests/test_tiago_suspension_optitrack.py
